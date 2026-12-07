@@ -141,6 +141,27 @@ input.cbi{padding-left:30px!important;background-image:linear-gradient(45deg,tra
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:#eef1f5;border-radius:20px;padding:6px 6px 6px 12px;font-weight:600}
 .chip button{border:none;background:#fff;color:var(--bad);width:24px;height:24px;border-radius:50%;cursor:pointer}
+kbd{display:inline-block;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;line-height:1;padding:3px 5px;border-radius:5px;background:rgba(0,0,0,.08);margin-right:6px;direction:ltr;vertical-align:1px}
+.btn.pri kbd,.btn.acc kbd{background:rgba(255,255,255,.22)}
+.kbig{font-size:15px;padding:6px 10px;background:#eef1f5;border:1px solid var(--bd);border-bottom-width:3px;margin:0}
+@media(max-width:600px){.btn kbd{display:none}}
+.cap{font-size:30px;font-weight:800;text-align:center;padding:30px;border:2px dashed var(--pri2);border-radius:14px;margin:10px 0 16px;direction:ltr;background:#f8fafc}
+.sbox{position:relative}
+.sbox>input{padding-left:50px!important}
+.scanb{position:absolute;left:5px;bottom:5px;width:40px;height:34px;border:none;border-radius:8px;background:#e6edf7;color:var(--pri);cursor:pointer;display:grid;place-items:center}
+.sbox .search+.scanb{bottom:11px}
+.scanb svg{width:22px;height:22px}
+.sbox.reading>input{border-color:var(--ok)!important;background:#f0fdf4!important;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
+.sbox.reading .scanb{background:var(--ok);color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+#scanner{position:fixed;inset:0;background:#000;z-index:120;display:none;flex-direction:column;color:#fff}
+#scanner.open{display:flex}
+#scanner .sh{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px}
+#scanner .sh b{flex:1;font-size:18px}
+#scanner .sb{display:flex;gap:10px;justify-content:center;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
+#qr-reader{flex:1;width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#qr-reader video{width:100%!important;height:100%!important;object-fit:cover}
+#scanner .hint{text-align:center;color:#cbd5e1;font-size:14px;padding:0 20px}
 .boxt{font-weight:800;font-size:15px;margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
 .pc{display:grid;grid-template-columns:70px 1fr 1fr 40px;gap:8px;padding:6px 0}
 .pc.ph2{font-size:13px;color:var(--mut);font-weight:700;padding:4px 0 0}
@@ -196,6 +217,9 @@ input.cbi{padding-left:30px!important;background-image:linear-gradient(45deg,tra
 <nav class="bnav" id="bnav"></nav>
 <div id="modal"></div>
 <div id="toast"></div>
+<div id="scanner"><div class="sh"><b>امسح الباركود</b><button class="btn sm" onclick="stopScan()">✕ إغلاق</button></div>
+<div id="qr-reader"></div><p class="hint">وجّه الكاميرا نحو الباركود وسيُقرأ تلقائياً</p>
+<div class="sb"><button class="btn sm" onclick="useReader()">⌨️ استخدام قارئ خارجي بدلاً من الكاميرا</button></div></div>
 <input type="file" id="impFile" accept=".xlsx,.xls" hidden onchange="importData(this)">
 <input type="file" id="supFile" accept=".xlsx,.xls" hidden onchange="importSup(this)">
 
@@ -217,9 +241,11 @@ const USE_FB = !!firebaseConfig.apiKey;
 const COLS = ['matGroups','materials','prodGroups','products','suppliers'];
 let D = {matGroups:[],materials:[],prodGroups:[],products:[],suppliers:[]};
 let S = {usd:50, cur:'ج.م', dec:2, base:'cost', discs:[{id:'d1',name:'جملة الجملة',pct:20}], defDisc:'d1'};
+const DEF_KEYS={addMat:'F1',addProd:'F2',save:'F12'};
 function normS(){
   if(!Array.isArray(S.discs)||!S.discs.length)S.discs=[{id:'d1',name:'جملة الجملة',pct:S.disc!=null?num(S.disc):20}];
   if(!S.discs.find(d=>d.id===S.defDisc))S.defDisc=S.discs[0].id;
+  if(!S.keys||typeof S.keys!=='object')S.keys={...DEF_KEYS};
   if(!Array.isArray(S.units)||!S.units.length)S.units=['متر','كيلو','غرام','قطعة','ياردة','رول','لتر','دزينة'];
 }
 /* يحوّل الكمية المكتوبة كعملية حسابية إلى رقم: 2.2*2.4 ، 220*240/10000 */
@@ -363,6 +389,7 @@ function render(){
   $('#main').innerHTML=(USE_FB?'':'<div class="banner">⚠️ وضع التجربة: البيانات محفوظة على هذا الجهاز فقط. أضف إعدادات Firebase في الملف للمزامنة بين الأجهزة.</div>')+V[view]();
   if(fid==='q'){const el=$('#q');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
   if($('#modal').classList.contains('open')&&typeof E!=='undefined'&&E&&$('#sum'))upd();
+  if(readerEl&&!document.body.contains(readerEl)){const n=document.getElementById(scanTarget);if(n){const v=readerEl.value;readerEl=n;n.value=v;n.closest('.sbox').classList.add('reading');n.placeholder='📷 جاهز — امسح الباركود الآن بالقارئ…';n.focus()}else readerEl=null}
 }
 
 const V={};
@@ -382,7 +409,7 @@ V.dash=()=>{
     return `<div class="row" onclick="selPG='${g.id}';go('cost')">
       <div class="rmain"><b>${esc(g.name)}</b><small>${gr.length} صنف · الحد الأدنى ${fmtP(num(g.minProfit))}</small></div>
       <div class="rval">${priced.length?fmtP(avg):'—'}<small>${lw?`<span class="badc">${lw} أقل من الحد</span>`:'متوسط الربح'}</small></div></div>`}).join('');
-  return `<div class="top"><div><h1>الرئيسية</h1><p>ملخص الأصناف والأرباح</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${xlBtns('all')}<button class="btn pri sm" onclick="editProd()">+ منتج جديد</button></div></div>
+  return `<div class="top"><div><h1>الرئيسية</h1><p>ملخص الأصناف والأرباح</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${xlBtns('all')}<button class="btn pri sm" onclick="editProd()">+ منتج جديد${kb('addProd')}</button></div></div>
   <div class="cards">
     <div class="card stat click" onclick="go('cost')"><div class="k">عدد الأصناف</div><div class="v">${D.products.length}</div><small>${D.prodGroups.length} مجموعة</small></div>
     <div class="card stat ${low.length?'bad':''}"><div class="k">أقل من الحد الأدنى للربح</div><div class="v">${low.length}</div><small>${np.length?np.length+' صنف بدون سعر مستهلك':'كل الأصناف مسعّرة'}</small></div>
@@ -401,7 +428,7 @@ function quickUsd(){
   const n=D.materials.filter(m=>m.type==='usd').length;
   openModal(`<h3>سعر الدولار</h3><label>السعر الحالي<input id="f_usd" class="num" inputmode="decimal" autocomplete="off" value="${esc(S.usd)}"></label>
   <p class="note">سيتم تحديث ${n} مادة مسعّرة بالدولار وكل المواد والمنتجات المرتبطة بها تلقائياً.</p>
-  <div class="mact"><button class="btn pri" onclick="Store.saveSettings({usd:num($('#f_usd').value)});closeModal();toast('تم تحديث سعر الدولار')">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button></div>`);
+  <div class="mact"><button class="btn pri" data-save onclick="Store.saveSettings({usd:num($('#f_usd').value)});closeModal();toast('تم تحديث سعر الدولار')">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button></div>`);
   setTimeout(()=>$('#f_usd').select(),50);
 }
 
@@ -416,7 +443,7 @@ function editGroup(col,id){
   openModal(`<h3>${id?'تعديل':'إضافة'} مجموعة ${isP?'تكاليف':'مواد'}</h3>
    <label>اسم المجموعة<input id="f_name" value="${esc(g.name)}" placeholder="${isP?'مثال: لحافات':'مثال: قماش'}"></label>
    ${isP?`<label>الحد الأدنى لنسبة الربح %<input id="f_min" class="num" inputmode="decimal" autocomplete="off" value="${esc(g.minProfit)}"></label>`:''}
-   <div class="mact"><button class="btn pri" onclick="saveGroup('${col}','${id||''}')">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button>
+   <div class="mact"><button class="btn pri" data-save onclick="saveGroup('${col}','${id||''}')">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button>
    <span class="sp"></span>${id?`<button class="btn red" onclick="delGroup('${col}','${id}')">حذف</button>`:''}</div>`);
   setTimeout(()=>$('#f_name').focus(),50);
 }
@@ -449,18 +476,18 @@ V.mat=()=>{
   if(!gs.find(g=>g.id===selMG))selMG=gs[0]?.id||null;
   const g=gs.find(x=>x.id===selMG);
   const ql=q.trim().toLowerCase();
-  const list=byName(ql?D.materials.filter(m=>String(m.name).toLowerCase().includes(ql)):D.materials.filter(m=>m.groupId===selMG));
+  const list=byName(ql?D.materials.filter(m=>String(m.name).toLowerCase().includes(ql)||String(m.code||'').toLowerCase().includes(ql)):D.materials.filter(m=>m.groupId===selMG));
   const gname=id=>D.matGroups.find(x=>x.id===id)?.name||'';
   return `<div class="top"><div><h1>المواد الأولية</h1><p>السعر يدوي، أو من قائمة مورد، أو معادلة من مادة أخرى، أو بالدولار</p></div>${xlBtns('mat')}</div>
   <div class="split">${groupsPanel('matGroups',gs,selMG,id=>D.materials.filter(m=>m.groupId===id).length,'selMG')}
   <div class="panel">
     <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}</h2>
       ${g&&!ql?`<button class="btn sm" onclick="editGroup('matGroups','${g.id}')">تعديل المجموعة</button>`:''}
-      <button class="btn sm pri" onclick="editMat()">+ مادة</button></div>
-    <input class="search" id="q" placeholder="🔍 بحث في كل المواد…" value="${esc(q)}" oninput="q=this.value;render()">
+      <button class="btn sm pri" onclick="editMat()">+ مادة${kb('addMat')}</button></div>
+    ${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: قماش، فايبر، شنط</div>':
       list.length?list.map(m=>`<div class="row" onclick="editMat('${m.id}')">
-        <div class="rmain"><b>${esc(m.name)}</b><small>${ql?esc(gname(m.groupId))+' · ':''}${m.unit?'لكل '+esc(m.unit)+' ':''}</small> ${matBadge(m)}</div>
+        <div class="rmain"><b>${m.code?`<span class="code">${esc(m.code)}</span>`:''}${esc(m.name)}</b><small>${ql?esc(gname(m.groupId))+' · ':''}${m.unit?'لكل '+esc(m.unit)+' ':''}</small> ${matBadge(m)}</div>
         <div class="rval">${money(matPrice(m.id))}</div></div>`).join(''):'<div class="empty">لا توجد مواد</div>'}
   </div></div>`;
 };
@@ -487,7 +514,8 @@ function drawMat(){
   const id=M.id;
   const u=id?(()=>{const x=usageOf(id);return x.p||x.m?`<p class="note">مستخدمة في ${x.p} منتج${x.m?' و '+x.m+' مادة':''}</p>`:''})():'';
   openModal(`<h3>${id?'تعديل':'إضافة'} مادة</h3>
-  <label>اسم المادة<input id="f_name" value="${esc(M.name)}" oninput="M.name=this.value"></label>
+  <div class="grid2"><label>كود / باركود المادة${codeInput('f_mcode',M.code,'M.code=this.value')}</label>
+  <label>اسم المادة<input id="f_name" value="${esc(M.name)}" oninput="M.name=this.value"></label></div>
   <div class="grid2"><label>المجموعة${combo('m_g',{opts:gOpts(D.matGroups),val:M.groupId,onPick:v=>M.groupId=v})}</label>
   <label>الوحدة${combo('m_u',{opts:[...new Set([...S.units,...(M.unit?[M.unit]:[])])].map(u=>({v:u,l:u})),val:M.unit,ph:'اختر أو اكتب وحدة جديدة',onPick:v=>M.unit=v,add:addUnit})}</label></div>
   <div class="seg">${[['manual','يدوي'],['sup','من مورد'],['calc','معادلة'],['usd','دولار']].map(([k,t])=>`<button class="${M.type===k?'on':''}" onclick="M.type='${k}';drawMat()">${t}</button>`).join('')}</div>
@@ -503,7 +531,7 @@ function drawMat(){
      :'<p class="note">لا يوجد موردون بعد. أضفهم من صفحة «أسعار الموردين».</p>'}`:''}
   ${M.type==='usd'?`<label>السعر بالدولار $<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.usd)}" oninput="M.usd=this.value;mPrev()"></label><p class="note">سعر الدولار الحالي: ${fmt(S.usd)} (من الإعدادات)</p>`:''}
   <div class="preview"><span id="mform">السعر المحسوب</span><span id="mprev"></span></div>${u}
-  <div class="mact"><button class="btn pri" onclick="saveMat()">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
+  <div class="mact"><button class="btn pri" data-save onclick="saveMat()">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
   ${id?`<button class="btn red" onclick="delMat('${id}')">حذف</button>`:''}</div>`);
   mPrev();
 }
@@ -518,7 +546,8 @@ function saveMat(){
   if(!M.name.trim())return toast('أدخل اسم المادة');
   if(M.type==='sup'&&(!M.supId||!M.itemId))return toast('اختر المورد والصنف');
   if(M.type==='calc'){if(!M.ref)return toast('اختر المادة المرجعية');if(M.id&&makesCycle(M.id,M.ref))return toast('لا يمكن: هذا يسبب حلقة في الحساب')}
-  M.name=M.name.trim();
+  M.name=M.name.trim();M.code=String(M.code||'').trim();
+  if(M.code&&D.materials.some(m=>m.id!==M.id&&String(m.code||'').trim().toLowerCase()===M.code.toLowerCase()))return toast('هذا الكود مستخدم لمادة أخرى');
   const o=Store.save('materials',M);selMG=o.groupId;closeModal();toast('تم الحفظ');
 }
 function delMat(id){
@@ -541,8 +570,8 @@ V.cost=()=>{
   <div class="panel">
     <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}${g&&!ql?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
       ${g&&!ql?`<button class="btn sm" onclick="editGroup('prodGroups','${g.id}')">تعديل المجموعة</button>`:''}
-      <button class="btn sm pri" onclick="editProd()">+ منتج</button></div>
-    <input class="search" id="q" placeholder="🔍 بحث بالاسم أو الكود…" value="${esc(q)}" oninput="q=this.value;render()">
+      <button class="btn sm pri" onclick="editProd()">+ منتج${kb('addProd')}</button></div>
+    ${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: لحافات، ملايات</div>':
       list.length?list.map(p=>{const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=+pieceCount(p).toFixed(2);return `<div class="row prow" onclick="editProd('${p.id}')">
         <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b>
@@ -565,18 +594,18 @@ function editProd(id){
   E=p?clean(p):{code:'',name:'',groupId:(selPG&&pgOf(selPG))?selPG:byName(D.prodGroups)[0].id,pieces:[{qty:1,name:'',size:''}],lines:[],labor:'',transport:'',consumer:'',discId:S.defDisc};
   E.lines=(E.lines||[]).map(normLine);E.pieces=E.pieces||[];
   if(!E.discId||!S.discs.find(d=>d.id===E.discId))E.discId=S.defDisc;
-  openModal(`<div class="mhead"><h3>${id?'تعديل منتج':'منتج جديد'}</h3><button class="btn sm" onclick="closeProd()">✕ إغلاق</button></div>
-  <div class="grid3"><label>كود المنتج<input class="en" value="${esc(E.code)}" oninput="E.code=this.value"></label>
+  openModal(`<div class="mhead"><h3>${id?'تعديل منتج':'منتج جديد'}</h3><button class="btn sm" onclick="closeProd()">✕ إغلاق${kb('close')}</button></div>
+  <div class="grid3"><label>كود / باركود المنتج${codeInput('f_code',E.code,'E.code=this.value')}</label>
   <label>اسم المنتج<input id="f_name" value="${esc(E.name)}" oninput="E.name=this.value"></label>
   <label>مجموعة التكاليف${combo('p_g',{opts:gOpts(D.prodGroups),val:E.groupId,onPick:v=>{E.groupId=v;upd()}})}</label></div>
   <div class="ped"><div>
-    <div class="lbox"><div class="boxt"><span>القطع والقياسات <small id="pcnt" style="color:var(--mut);font-weight:500"></small></span><button class="btn sm" onclick="E.pieces.push({qty:1,name:'',size:''});drawPieces()">+ قطعة</button></div>
+    <div class="lbox"><div class="boxt"><span>القطع والقياسات <small id="pcnt" style="color:var(--mut);font-weight:500"></small></span><button class="btn sm" onclick="E.pieces.push({qty:1,name:'',size:''});drawPieces()">+ قطعة${kb('addPiece')}</button></div>
     <div id="pieces"></div></div>
     <div class="lbox"><div class="boxt"><span>مكونات التكلفة</span></div>
     <div class="line lhead"><span class="g">المجموعة</span><span class="m">المادة</span><span class="q">الكمية (معادلة)</span><span class="t">القيمة</span><span class="d"></span></div>
     <div id="lines"></div>
     <p class="note" style="margin:8px 0 0">الكمية تقبل عملية حسابية مثل <span dir="ltr" style="unicode-bidi:isolate">(2.5+2.5+1)</span> أو <span dir="ltr" style="unicode-bidi:isolate">2.2*2.4</span>، وتُضرب في سعر المادة.</p>
-    <div class="ladd"><button class="btn sm pri" onclick="addLine()">+ مادة من المواد الأولية</button><button class="btn sm" onclick="addLine(1)">+ بند يدوي</button></div></div>
+    <div class="ladd"><button class="btn sm pri" onclick="addLine()">+ مادة من المواد الأولية${kb('addMat')}</button><button class="btn sm" onclick="addLine(1)">+ بند يدوي${kb('addManual')}</button></div></div>
     <div class="grid4">
       <label>أجور التصنيع %<input class="num" inputmode="decimal" autocomplete="off" value="${esc(E.labor)}" oninput="E.labor=this.value;upd()"></label>
       <label>أجور النقل (${esc(S.cur)})<input class="num" inputmode="decimal" autocomplete="off" value="${esc(E.transport)}" oninput="E.transport=this.value;upd()"></label>
@@ -585,7 +614,7 @@ function editProd(id){
     </div>
   </div>
   <div><div class="sum" id="sum"></div><div id="sug"></div>
-    <div class="mact"><button class="btn pri" style="flex:1" onclick="saveProd()">حفظ</button>
+    <div class="mact"><button class="btn pri" style="flex:1" data-save onclick="saveProd()">حفظ${kb('save')}</button>
     ${id?`<button class="btn" onclick="dupProd()">نسخ</button><button class="btn red" onclick="delProd('${id}')">حذف</button>`:''}</div></div>
   </div>`,true);
   drawPieces();drawLines();
@@ -680,15 +709,15 @@ V.sup=()=>{
   const ql=normAr(q);
   const items=sp?[...(sp.items||[])].filter(i=>!ql||normAr(i.name).includes(ql)||normAr(i.code).includes(ql)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')):[];
   return `<div class="top"><div><h1>أسعار الموردين</h1><p>اربط سعر المادة الأولية بصنف من قائمة المورد، وحدّث الأسعار من Excel</p></div></div>
-  <div class="split"><div class="groups"><div class="gh"><span>الموردون</span><button class="btn sm pri" onclick="editSup()">+ مورد</button></div>
+  <div class="split"><div class="groups"><div class="gh"><span>الموردون</span><button class="btn sm pri" onclick="editSup()">+ مورد${kb('addSup')}</button></div>
     <div class="glist">${ss.length?ss.map(x=>`<button class="gi ${x.id===selSup?'on':''}" onclick="selSup='${x.id}';q='';render()"><span>${esc(x.name)}</span><span class="c">${(x.items||[]).length}</span></button>`).join(''):'<div class="note" style="margin:6px">لا يوجد موردون</div>'}</div></div>
   <div class="panel">${!sp?'<div class="empty"><b>أضف أول مورد</b>ثم أضف أصنافه وأسعاره أو ارفعها من Excel</div>':`
     <div class="ph"><h2>${esc(sp.name)}<small>${(sp.items||[]).length} صنف · العملة: ${sp.cur==='usd'?'دولار $':esc(S.cur)} · ${supUsage(sp.id).length} مادة مرتبطة${sp.priced?' · آخر تحديث للأسعار: '+new Date(sp.priced).toLocaleDateString('en-GB'):''}</small></h2>
       <button class="btn sm" onclick="editSup('${sp.id}')">تعديل المورد</button>
       <button class="btn sm" onclick="exportSup()">⬇️ تصدير Excel</button>
       <button class="btn sm acc" onclick="$('#supFile').click()">⬆️ رفع أسعار جديدة</button>
-      <button class="btn sm pri" onclick="editItem()">+ صنف</button></div>
-    <input class="search" id="q" placeholder="🔍 بحث بالاسم أو الكود…" value="${esc(q)}" oninput="q=this.value;render()">
+      <button class="btn sm pri" onclick="editItem()">+ صنف${kb('addSupItem')}</button></div>
+    ${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${items.length?items.map(i=>{const u=supUsage(sp.id,i.id).length;return `<div class="row" onclick="editItem('${i.id}')">
       <div class="rmain"><b>${i.code?`<span class="code">${esc(i.code)}</span>`:''}${esc(i.name)}</b><small>${i.unit?'لكل '+esc(i.unit):''}</small> ${u?`<span class="badge sup">مرتبط بـ ${u} مادة</span>`:''}</div>
       <div class="rval">${supPriceTxt(sp,i)}${sp.cur==='usd'?`<small>= ${fmt(num(i.price)*num(S.usd))} ${esc(S.cur)}</small>`:''}</div></div>`}).join(''):'<div class="empty">لا توجد أصناف</div>'}`}
@@ -704,7 +733,7 @@ function editSup(id){
   <div class="note" style="margin:0 0 6px">عملة أسعار المورد</div>
   <div class="seg">${[['local','بالعملة المحلية ('+esc(S.cur)+')'],['usd','بالدولار $']].map(([k,t])=>`<button class="${SP.cur===k?'on':''}" onclick="SP.cur='${k}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this))">${t}</button>`).join('')}</div>
   ${n?`<p class="note">مرتبط بـ ${n} مادة أولية</p>`:''}
-  <div class="mact"><button class="btn pri" onclick="saveSup()">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
+  <div class="mact"><button class="btn pri" data-save onclick="saveSup()">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
   ${id?`<button class="btn red" onclick="delSup('${id}')">حذف</button>`:''}</div>`);
   if(!id)setTimeout(()=>$('#f_name').focus(),50);
 }
@@ -722,12 +751,12 @@ function editItem(id){
   IT=id?clean((sp.items||[]).find(i=>i.id===id)):{code:'',name:'',unit:'',price:''};
   const used=id?supUsage(sp.id,id):[];
   openModal(`<h3>${id?'تعديل':'إضافة'} صنف — ${esc(sp.name)}</h3>
-  <div class="grid2"><label>كود الصنف عند المورد<input class="en" value="${esc(IT.code)}" oninput="IT.code=this.value"></label>
+  <div class="grid2"><label>كود / باركود الصنف${codeInput('f_icode',IT.code,'IT.code=this.value')}</label>
   <label>اسم الصنف<input id="f_name" value="${esc(IT.name)}" oninput="IT.name=this.value"></label>
   <label>الوحدة${combo('it_u',{opts:[...new Set([...S.units,...(IT.unit?[IT.unit]:[])])].map(u=>({v:u,l:u})),val:IT.unit,ph:'اختر أو اكتب وحدة',onPick:v=>IT.unit=v,add:addUnit})}</label>
   <label>السعر ${sp.cur==='usd'?'($)':'('+esc(S.cur)+')'}<input class="num" inputmode="decimal" autocomplete="off" value="${esc(IT.price)}" oninput="IT.price=this.value"></label></div>
   ${used.length?`<p class="note">مرتبط بالمواد: ${used.map(m=>esc(m.name)).join('، ')} — أي تغيير في السعر يُطبّق عليها تلقائياً.</p>`:''}
-  <div class="mact"><button class="btn pri" onclick="saveItem()">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
+  <div class="mact"><button class="btn pri" data-save onclick="saveItem()">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
   ${id?`<button class="btn red" onclick="delItem('${id}')">حذف</button>`:''}</div>`);
   if(!id)setTimeout(()=>$('#f_name').focus(),50);
 }
@@ -786,6 +815,143 @@ async function importSup(inp){
   }catch(e){err(e)}
 }
 
+/* ---------- اختصارات الكيبورد ---------- */
+const busy=()=>{if($('#modal').classList.contains('open')){toast('احفظ أو أغلق الشاشة المفتوحة أولاً');return true}return false};
+const focusLater=sel=>setTimeout(()=>{const el=document.querySelector(sel);if(el){el.focus();try{el.select()}catch(_){}}},40);
+const ACTIONS=[
+  {id:'addMat',name:'إضافة مادة (وداخل شاشة المنتج: إضافة مكوّن)',run(){
+    if(E&&$('#lines')){addLine();const i=E.lines.length-1;focusLater(E.lines[i].g?`[data-cb=lm${i}]`:`[data-cb=lg${i}]`);return}
+    if(busy())return;editMat()}},
+  {id:'addProd',name:'إضافة منتج',run(){if(busy())return;editProd()}},
+  {id:'save',name:'حفظ الشاشة الحالية',run(){
+    const b=document.querySelector('#modal.open [data-save]')||(!$('#modal').classList.contains('open')&&document.querySelector('main [data-save]'));
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    if(b)setTimeout(()=>b.click(),200);else toast('لا يوجد شيء للحفظ في هذه الشاشة')}},
+  {id:'addManual',name:'إضافة بند يدوي داخل المنتج',run(){if(!(E&&$('#lines')))return toast('افتح شاشة منتج أولاً');addLine(1);focusLater(`#lines .line:last-child .g input`)}},
+  {id:'addPiece',name:'إضافة قطعة داخل المنتج',run(){if(!(E&&$('#pieces')))return toast('افتح شاشة منتج أولاً');E.pieces.push({qty:1,name:'',size:''});drawPieces();focusLater('#pieces .pc:last-child input')}},
+  {id:'addSup',name:'إضافة مورد',run(){if(busy())return;editSup()}},
+  {id:'addSupItem',name:'إضافة صنف للمورد المختار',run(){if(busy())return;if(view!=='sup')go('sup');if(!supOf(selSup))return toast('أضف مورداً أولاً');editItem()}},
+  {id:'close',name:'إغلاق الشاشة المفتوحة',run(){if(!$('#modal').classList.contains('open'))return;if(E){if(!confirm('إغلاق بدون حفظ؟'))return;closeProd()}else closeModal()}},
+  {id:'search',name:'البحث في الصفحة',run(){if(busy())return;focusLater('#q')}},
+  {id:'goDash',name:'فتح الرئيسية',run(){if(!busy())go('dash')}},
+  {id:'goSup',name:'فتح أسعار الموردين',run(){if(!busy())go('sup')}},
+  {id:'goMat',name:'فتح المواد الأولية',run(){if(!busy())go('mat')}},
+  {id:'goCost',name:'فتح التكاليف',run(){if(!busy())go('cost')}},
+  {id:'goSet',name:'فتح الإعدادات',run(){if(!busy())go('set')}},
+  {id:'usd',name:'تعديل سعر الدولار',run(){if(!busy())quickUsd()}}
+];
+function kb(id){const k=S.keys&&S.keys[id];return k?`<kbd>${esc(k)}</kbd>`:''}
+function comboOf(e){
+  const c=e.code||'';let key=null;
+  if(/^F([1-9]|1[0-9])$/.test(c))key=c;else if(/^Key[A-Z]$/.test(c))key=c.slice(3);else if(/^Digit\d$/.test(c))key=c.slice(5);
+  else if(['Insert','Delete','Home','End','PageUp','PageDown'].includes(c))key=c;
+  if(!key)return null;
+  const m=[];if(e.ctrlKey)m.push('Ctrl');if(e.altKey)m.push('Alt');if(e.shiftKey)m.push('Shift');if(e.metaKey)m.push('Cmd');
+  return {combo:[...m,key].join('+'),fkey:/^F\d/.test(key),mod:e.ctrlKey||e.altKey||e.metaKey};
+}
+let capKey=null;
+document.addEventListener('keydown',e=>{
+  if(capKey){
+    e.preventDefault();e.stopImmediatePropagation();
+    if(e.key==='Escape'){capKey=null;closeModal();render();return}
+    const c=comboOf(e);if(!c)return;
+    if(!c.fkey&&!c.mod){$('#capmsg').textContent='استخدم مفتاح F أو اجمعه مع Ctrl / Alt / Cmd حتى لا يتعارض مع الكتابة';return}
+    const other=Object.keys(S.keys).find(a=>a!==capKey&&S.keys[a]===c.combo);
+    const keys={...S.keys};
+    if(other){const on=ACTIONS.find(a=>a.id===other)?.name||other;if(!confirm(`${c.combo} مستخدم لـ «${on}». نقله إلى هذا الإجراء؟`))return;delete keys[other]}
+    keys[capKey]=c.combo;capKey=null;Store.saveSettings({keys});closeModal();toast('تم حفظ الاختصار');render();return;
+  }
+  if(!$('#auth').hidden)return;
+  const c=comboOf(e);if(!c)return;
+  const id=Object.keys(S.keys||{}).find(a=>S.keys[a]===c.combo);if(!id)return;
+  const A=ACTIONS.find(a=>a.id===id);if(!A)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(cbOpen&&id==='save'){const el=cbOpen.el;const t=normAr(el.value);const m=t&&cbOpen.c.opts.find(o=>normAr(o.l)===t);if(m)cbPick(m);}
+  A.run();
+},true);
+function setKey(id){
+  capKey=id;const A=ACTIONS.find(a=>a.id===id);
+  openModal(`<h3>اختصار: ${esc(A.name)}</h3>
+  <p class="note" style="margin:0">اضغط الآن المفتاح أو مجموعة المفاتيح المطلوبة (مثل F3 أو Ctrl+S). اضغط Esc للإلغاء.</p>
+  <div class="cap">${S.keys[id]?esc(S.keys[id]):'…'}</div><div class="note badc" id="capmsg"></div>
+  <div class="mact"><button class="btn" onclick="capKey=null;closeModal();render()">إلغاء</button></div>`);
+}
+function delKey(id){const keys={...S.keys};delete keys[id];Store.saveSettings({keys})}
+function resetKeys(){if(confirm('استعادة الاختصارات الافتراضية (F1 مادة، F2 منتج، F12 حفظ)؟'))Store.saveSettings({keys:{...DEF_KEYS}})}
+function keysCard(){
+  return `<div class="card setsec"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">اختصارات الكيبورد <button class="btn sm" onclick="resetKeys()">استعادة الافتراضي</button></h3>
+  <p class="note" style="margin:0 0 6px">اضغط «تعيين» بجانب أي إجراء ثم اضغط المفاتيح التي تريدها.</p>
+  ${ACTIONS.map(a=>`<div class="drow"><div class="rmain"><b style="font-weight:600;white-space:normal">${esc(a.name)}</b></div>
+    ${S.keys[a.id]?`<kbd class="kbig">${esc(S.keys[a.id])}</kbd>`:'<span class="note" style="margin:0">—</span>'}
+    <button class="btn sm" onclick="setKey('${a.id}')">${S.keys[a.id]?'تغيير':'تعيين'}</button>
+    ${S.keys[a.id]?`<button class="ico" title="إزالة" onclick="delKey('${a.id}')">✕</button>`:''}</div>`).join('')}
+  </div>`;
+}
+
+/* ---------- الباركود ---------- */
+const BC_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>';
+function searchBox(ph){return `<div class="sbox"><input class="search" id="q" placeholder="${esc(ph)}" value="${esc(q)}" autocomplete="off" oninput="q=this.value;render()"><button class="scanb" title="قراءة باركود" onmousedown="event.preventDefault()" onclick="startScan('q')">${BC_ICON}</button></div>`}
+function codeInput(id,val,oninput){return `<div class="sbox"><input class="en" id="${id}" value="${esc(val)}" autocomplete="off" oninput="${oninput}"><button class="scanb" type="button" title="قراءة باركود" onmousedown="event.preventDefault()" onclick="startScan('${id}')">${BC_ICON}</button></div>`}
+const hasCamera=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&(navigator.maxTouchPoints>0||/Android|iPhone|iPad/i.test(navigator.userAgent));
+let scanTarget=null,readerEl=null,qrInst=null,qrLib=null;
+function startScan(id){if(hasCamera())openCamera(id);else startReader(id)}
+/* -- القارئ الخارجي (يعمل كلوحة مفاتيح) -- */
+function startReader(id){
+  stopReader();const el=document.getElementById(id);if(!el)return;
+  readerEl=el;scanTarget=id;el.closest('.sbox').classList.add('reading');
+  el.dataset.ph=el.placeholder;el.placeholder='📷 جاهز — امسح الباركود الآن بالقارئ…';el.value='';
+  el.focus();toast('الخانة جاهزة لقراءة الباركود');
+}
+function stopReader(){if(!readerEl)return;const b=readerEl.closest('.sbox');if(b)b.classList.remove('reading');if(readerEl.dataset.ph)readerEl.placeholder=readerEl.dataset.ph;readerEl=null}
+document.addEventListener('focusout',e=>{if(readerEl&&e.target===readerEl)setTimeout(()=>{if(readerEl&&document.activeElement!==readerEl)stopReader()},100)});
+const CODE_CH={Minus:'-',Period:'.',Slash:'/',Space:' ',NumpadDecimal:'.',NumpadSubtract:'-',NumpadDivide:'/',Equal:'=',Comma:','};
+document.addEventListener('keydown',e=>{
+  if(!readerEl||e.target!==readerEl||e.ctrlKey||e.metaKey||e.altKey)return;
+  const c=e.code||'';let ch=null;
+  if(/^Digit\d$/.test(c))ch=c.slice(5);else if(/^Numpad\d$/.test(c))ch=c.slice(6);
+  else if(/^Key[A-Z]$/.test(c))ch=e.shiftKey?c.slice(3):c.slice(3).toLowerCase();else if(CODE_CH[c])ch=CODE_CH[c];
+  if(c==='Enter'||c==='NumpadEnter'){e.preventDefault();e.stopImmediatePropagation();const v=readerEl.value.trim(),id=scanTarget;stopReader();if(v)deliverScan(id,v);return}
+  if(ch!=null){e.preventDefault();e.stopImmediatePropagation();readerEl.value+=ch;return} // مستقل عن لغة لوحة المفاتيح
+},true);
+/* -- الكاميرا -- */
+function loadQr(){return qrLib||(qrLib=new Promise((res,rej)=>{if(window.Html5Qrcode)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';sc.onload=()=>res();sc.onerror=()=>{qrLib=null;rej(new Error('تعذّر تحميل قارئ الباركود، تأكد من الإنترنت'))};document.head.appendChild(sc)}))}
+async function openCamera(id){
+  scanTarget=id;$('#scanner').classList.add('open');$('#qr-reader').innerHTML='<p class="hint">جارِ تشغيل الكاميرا…</p>';
+  try{
+    await loadQr();$('#qr-reader').innerHTML='';
+    qrInst=new Html5Qrcode('qr-reader',{verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    const w=Math.min(window.innerWidth*0.85,420);
+    await qrInst.start({facingMode:'environment'},{fps:12,qrbox:{width:w,height:Math.round(w*0.55)},aspectRatio:window.innerHeight/window.innerWidth},
+      text=>{if(navigator.vibrate)navigator.vibrate(80);const t=scanTarget;stopScan();deliverScan(t,String(text).trim())},()=>{});
+  }catch(e){
+    const m=String(e&&(e.name||e.message)||e);
+    stopScan();toast(/NotAllowed|Permission/i.test(m)?'لم يُسمح باستخدام الكاميرا. فعّلها من إعدادات المتصفح':/NotFound|Overconstrained/i.test(m)?'لا توجد كاميرا متاحة':(e.message||m));
+  }
+}
+async function stopScan(){
+  $('#scanner').classList.remove('open');
+  if(qrInst){const i=qrInst;qrInst=null;try{if(i.isScanning)await i.stop();i.clear()}catch(_){}}
+}
+function useReader(){const t=scanTarget;stopScan().then(()=>startReader(t))}
+/* -- تسليم النتيجة -- */
+function deliverScan(id,text){
+  text=enDigits(text);
+  if(id==='q'){q=text;render();if(!openByCode(text))toast('لا يوجد صنف بالكود '+text+' — النتائج حسب البحث');return}
+  const el=document.getElementById(id);if(!el)return;
+  el.value=text;el.dispatchEvent(new Event('input',{bubbles:true}));toast('تمت قراءة: '+text);
+  const all=[...fieldScope(el).querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent);const nx=all[all.indexOf(el)+1];if(nx)nx.focus();
+}
+const sameCode=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase()&&String(a||'').trim()!=='';
+function openByCode(code){
+  if($('#modal').classList.contains('open'))return false;
+  if(view==='mat'){const m=D.materials.find(x=>sameCode(x.code,code));if(m){q='';selMG=m.groupId;render();editMat(m.id);return true}}
+  if(view==='sup'){
+    const sp=[supOf(selSup),...D.suppliers].filter(Boolean).find(x=>(x.items||[]).some(i=>sameCode(i.code,code)));
+    if(sp){const it=sp.items.find(i=>sameCode(i.code,code));selSup=sp.id;q='';render();editItem(it.id);return true}}
+  if(view==='cost'||view==='dash'){const p=D.products.find(x=>sameCode(x.code,code));if(p){q='';selPG=p.groupId;render();editProd(p.id);return true}}
+  return false;
+}
+
 /* ---------- الإعدادات ---------- */
 V.set=()=>{
   const u=USE_FB&&firebase.auth().currentUser;
@@ -799,13 +965,14 @@ V.set=()=>{
       <label>الخانات العشرية<select id="s_dec">${[0,1,2,3].map(n=>`<option ${+S.dec===n?'selected':''}>${n}</option>`).join('')}</select></label>
       <label>نسبة الربح تُحسب على<select id="s_base"><option value="cost">التكلفة</option><option value="sale" ${S.base==='sale'?'selected':''}>سعر جملة الجملة</option></select></label>
     </div>
-    <button class="btn pri" onclick="saveSet()">حفظ الإعدادات</button>
+    <button class="btn pri" data-save onclick="saveSet()">حفظ الإعدادات${kb('save')}</button>
   </div>
   <div class="card setsec"><h3 style="display:flex;justify-content:space-between;align-items:center">خصومات جملة الجملة <button class="btn sm pri" onclick="editDisc()">+ خصم</button></h3>
     <p class="note" style="margin:0 0 6px">تختار واحداً منها داخل كل منتج. الخصم الافتراضي يُطبّق على المنتجات الجديدة.</p>
     ${S.discs.map(d=>`<div class="drow"><div class="rmain"><b>${esc(d.name)} ${d.id===S.defDisc?'<span class="badge okb">افتراضي</span>':''}</b><small>${used(d.id)} منتج</small></div>
       <div class="rval">${fmtP(num(d.pct),4)}</div><button class="btn sm" onclick="editDisc('${d.id}')">تعديل</button></div>`).join('')}
   </div></div><div>
+  ${keysCard()}
   <div class="card setsec"><h3>وحدات القياس</h3>
     <div class="chips">${S.units.map(u=>`<span class="chip">${esc(u)}<button title="حذف" onclick="delUnit(decodeURIComponent('${encodeURIComponent(u)}'))">✕</button></span>`).join('')}</div>
     <div style="display:flex;gap:8px"><input id="s_unit" placeholder="وحدة جديدة" style="flex:1;padding:10px 12px;border:1px solid var(--bd);border-radius:10px"><button class="btn pri" onclick="if(addUnit($('#s_unit').value))toast('تمت الإضافة')">+ إضافة</button></div>
@@ -829,7 +996,7 @@ function editDisc(id){
   <label>الاسم<input id="f_dn" value="${esc(d.name)}" placeholder="مثال: جملة الجملة، موزع، كبار العملاء"></label>
   <label>نسبة الخصم من سعر المستهلك %<input id="f_dp" class="num" inputmode="decimal" autocomplete="off" value="${esc(d.pct)}"></label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input id="f_dd" type="checkbox" style="width:auto;margin:0" ${id&&id===S.defDisc?'checked':''}> الخصم الافتراضي للمنتجات الجديدة</label>
-  <div class="mact"><button class="btn pri" onclick="saveDisc('${id||''}')">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
+  <div class="mact"><button class="btn pri" data-save onclick="saveDisc('${id||''}')">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
   ${id?`<button class="btn red" onclick="delDisc('${id}')">حذف</button>`:''}</div>`);
   setTimeout(()=>$('#f_dn').focus(),50);
 }
@@ -854,7 +1021,7 @@ const XS={ // اسم الورقة: [[المفتاح, عنوان العمود]]
   'الإعدادات':[['key','المفتاح'],['value','القيمة']],
   'الخصومات':[['id','id'],['name','الاسم'],['pct','النسبة %']],
   'مجموعات المواد':[['id','id'],['name','الاسم']],
-  'المواد':[['id','id'],['name','الاسم'],['group','المجموعة'],['unit','الوحدة'],['type','النوع'],['price','السعر اليدوي'],['usd','السعر بالدولار'],['ref','المادة المرجعية'],['div','مقسومة على'],['mul','مضروبة في'],['sup','المورد'],['supItem','صنف المورد'],['supId','id المورد'],['itemId','id صنف المورد'],['_price','السعر المحسوب']],
+  'المواد':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['unit','الوحدة'],['type','النوع'],['price','السعر اليدوي'],['usd','السعر بالدولار'],['ref','المادة المرجعية'],['div','مقسومة على'],['mul','مضروبة في'],['sup','المورد'],['supItem','صنف المورد'],['supId','id المورد'],['itemId','id صنف المورد'],['_price','السعر المحسوب']],
   'مجموعات التكاليف':[['id','id'],['name','الاسم'],['minProfit','الحد الأدنى للربح %']],
   'المنتجات':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['labor','أجور التصنيع %'],['transport','أجور النقل'],['consumer','سعر المستهلك'],['disc','الخصم'],['_cost','التكلفة'],['_whole','سعر جملة الجملة'],['_profit','الربح'],['_pct','نسبة الربح %']],
   'القطع':[['product','كود المنتج'],['pname','اسم المنتج'],['qty','العدد'],['name','القطعة'],['size','المقاس']],
@@ -872,7 +1039,7 @@ function buildRows(){
   R['المواد']=[];
   byName(D.matGroups).forEach(g=>byName(D.materials.filter(m=>m.groupId===g.id)).forEach(m=>{
     const pct=m.type==='pct';
-    R['المواد'].push({id:m.id,name:m.name,group:g.name,unit:m.unit||'',type:TYPE_AR[m.type]||'يدوي',price:m.type==='manual'?num(m.price):'',usd:m.type==='usd'?num(m.usd):'',
+    R['المواد'].push({id:m.id,code:m.code||'',name:m.name,group:g.name,unit:m.unit||'',type:TYPE_AR[m.type]||'يدوي',price:m.type==='manual'?num(m.price):'',usd:m.type==='usd'?num(m.usd):'',
       ref:isRef(m)?(getMat(m.ref)?.name||''):'',div:(isRef(m)||m.type==='sup')?(pct?100:(num(m.div)||1)):'',mul:(isRef(m)||m.type==='sup')?(pct?num(m.pct):((m.mul===''||m.mul==null)?1:num(m.mul))):'',
       sup:m.type==='sup'?(supOf(m.supId)?.name||''):'',supItem:m.type==='sup'?(supItem(m.supId,m.itemId)?.name||''):'',supId:m.type==='sup'?m.supId:'',itemId:m.type==='sup'?m.itemId:'',_price:r4(matPrice(m.id))});
   }));
@@ -922,7 +1089,7 @@ function parseRows(R){
   (R['مجموعات التكاليف']||[]).filter(r=>s(r.name)).forEach(r=>out.prodGroups.push({id:s(r.id)||genId(),name:s(r.name),minProfit:num(r.minProfit)}));
   const mrows=(R['المواد']||[]).filter(r=>s(r.name));
   mrows.forEach(r=>{const t=AR_TYPE[s(r.type)]||'manual';
-    out.materials.push({id:s(r.id)||genId(),name:s(r.name),groupId:groupBy(out.matGroups,r.group),unit:s(r.unit),type:t,price:t==='manual'?num(r.price):'',usd:t==='usd'?num(r.usd):'',_ref:s(r.ref),div:(t==='calc'||t==='sup')?(s(r.div)===''?1:num(r.div)):'',mul:(t==='calc'||t==='sup')?(s(r.mul)===''?1:num(r.mul)):'',ref:'',...(t==='sup'?supLinkFromRow(r):{})})});
+    out.materials.push({id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.matGroups,r.group),unit:s(r.unit),type:t,price:t==='manual'?num(r.price):'',usd:t==='usd'?num(r.usd):'',_ref:s(r.ref),div:(t==='calc'||t==='sup')?(s(r.div)===''?1:num(r.div)):'',mul:(t==='calc'||t==='sup')?(s(r.mul)===''?1:num(r.mul)):'',ref:'',...(t==='sup'?supLinkFromRow(r):{})})});
   out.materials.forEach(m=>{if(m.type==='calc'){const r=out.materials.find(x=>x.name===m._ref&&x.id!==m.id);m.ref=r?r.id:''}delete m._ref});
   const findMat=(gname,name)=>{const g=out.matGroups.find(x=>x.name===s(gname));return out.materials.find(m=>m.name===s(name)&&(!g||m.groupId===g.id))};
   const prods=(R['المنتجات']||[]).filter(r=>s(r.name)).map(r=>{const dn=s(r.disc);const dd=(set.discs||S.discs).find(d=>d.name===dn);
@@ -1047,7 +1214,7 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing)return;
   if(!el.matches||!el.matches(FOCUSABLE))return;
   e.preventDefault();
-  if(el.id==='q'){el.blur();return}
+  if(el.id==='q'){const v=el.value.trim();if(v&&openByCode(v))return;el.blur();return}
   const sc=fieldScope(el);
   let all=[...sc.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent);
   const idx=all.indexOf(el);

@@ -218,7 +218,9 @@ kbd{display:inline-block;font-family:ui-monospace,Menlo,monospace;font-size:11px
 <div id="modal"></div>
 <div id="toast"></div>
 <div id="scanner"><div class="sh"><b>امسح الباركود</b><button class="btn sm" onclick="stopScan()">✕ إغلاق</button></div>
-<div id="qr-reader"></div><p class="hint">وجّه الكاميرا نحو الباركود وسيُقرأ تلقائياً</p>
+<div id="qr-reader"></div><p class="hint">ضع الباركود أفقياً داخل المربع وعلى بُعد 15–20 سم، مع إضاءة جيدة</p>
+<div id="scanlive" style="text-align:center;font-size:22px;font-weight:800;min-height:30px;direction:ltr;letter-spacing:1px"></div>
+<div style="display:flex;gap:8px;padding:0 14px"><input id="scanman" class="en" inputmode="numeric" placeholder="أو اكتب الرقم يدوياً" style="flex:1;padding:11px 12px;border-radius:10px;border:none;font-size:16px" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();manualScan()}"><button class="btn acc" onclick="manualScan()">تم</button></div>
 <div class="sb"><button class="btn sm" onclick="useReader()">⌨️ استخدام قارئ خارجي بدلاً من الكاميرا</button></div></div>
 <input type="file" id="impFile" accept=".xlsx,.xls" hidden onchange="importData(this)">
 <input type="file" id="supFile" accept=".xlsx,.xls" hidden onchange="importSup(this)">
@@ -911,28 +913,67 @@ document.addEventListener('keydown',e=>{
   if(/^Digit\d$/.test(c))ch=c.slice(5);else if(/^Numpad\d$/.test(c))ch=c.slice(6);
   else if(/^Key[A-Z]$/.test(c))ch=e.shiftKey?c.slice(3):c.slice(3).toLowerCase();else if(CODE_CH[c])ch=CODE_CH[c];
   if(c==='Enter'||c==='NumpadEnter'){e.preventDefault();e.stopImmediatePropagation();const v=readerEl.value.trim(),id=scanTarget;stopReader();if(v)deliverScan(id,v);return}
+  if(ch==null&&e.key&&e.key.length===1)ch=arToEn(e.key);
   if(ch!=null){e.preventDefault();e.stopImmediatePropagation();readerEl.value+=ch;return} // مستقل عن لغة لوحة المفاتيح
 },true);
 /* -- الكاميرا -- */
 function loadQr(){return qrLib||(qrLib=new Promise((res,rej)=>{if(window.Html5Qrcode)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';sc.onload=()=>res();sc.onerror=()=>{qrLib=null;rej(new Error('تعذّر تحميل قارئ الباركود، تأكد من الإنترنت'))};document.head.appendChild(sc)}))}
+/* أرقام EAN/UPC تحتوي رقم تحقق: نرفض القراءة الخاطئة */
+function eanOk(t){if(!/^\d+$/.test(t))return false;const d=t.split('').map(Number);const c=d.pop();let sm=0;d.reverse().forEach((x,k)=>sm+=x*(k%2===0?3:1));return (10-sm%10)%10===c}
+let scanLast='',scanCnt=0;
+function onCamRead(text,res){
+  text=String(text||'').trim();if(!text)return;
+  const f=res&&res.result&&res.result.format&&res.result.format.formatName||'';
+  if(/EAN_13|EAN_8|UPC_A/.test(f)&&!eanOk(text))return;
+  if(/^\d{13}$|^\d{8}$/.test(text)&&!f&&!eanOk(text))return;
+  if(text===scanLast)scanCnt++;else{scanLast=text;scanCnt=1}
+  $('#scanlive').textContent=text;
+  if(scanCnt<2&&f!=='QR_CODE')return; // نطلب قراءتين متطابقتين لتجنب الأخطاء
+  if(navigator.vibrate)navigator.vibrate(80);
+  const t=scanTarget;stopScan();deliverScan(t,text);
+}
 async function openCamera(id){
-  scanTarget=id;$('#scanner').classList.add('open');$('#qr-reader').innerHTML='<p class="hint">جارِ تشغيل الكاميرا…</p>';
+  scanTarget=id;scanLast='';scanCnt=0;$('#scanlive').textContent='';$('#scanman').value='';
+  $('#scanner').classList.add('open');$('#qr-reader').innerHTML='<p class="hint">جارِ تشغيل الكاميرا…</p>';
   try{
     await loadQr();$('#qr-reader').innerHTML='';
-    qrInst=new Html5Qrcode('qr-reader',{verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-    const w=Math.min(window.innerWidth*0.85,420);
-    await qrInst.start({facingMode:'environment'},{fps:12,qrbox:{width:w,height:Math.round(w*0.55)},aspectRatio:window.innerHeight/window.innerWidth},
-      text=>{if(navigator.vibrate)navigator.vibrate(80);const t=scanTarget;stopScan();deliverScan(t,String(text).trim())},()=>{});
+    const F=Html5QrcodeSupportedFormats;
+    qrInst=new Html5Qrcode('qr-reader',{verbose:false,formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.CODE_93,F.ITF,F.CODABAR,F.QR_CODE],experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    const w=Math.round(Math.min(window.innerWidth*0.92,560));
+    const cfg={fps:15,disableFlip:true,qrbox:{width:w,height:Math.round(w*0.42)}};
+    try{
+      await qrInst.start({facingMode:'environment'},{...cfg,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}},onCamRead,()=>{});
+    }catch(e1){ // بعض الأجهزة لا تقبل الدقة العالية
+      if(/NotAllowed|Permission/i.test(String(e1&&(e1.name||e1.message)||e1)))throw e1;
+      await qrInst.start({facingMode:'environment'},cfg,onCamRead,()=>{});
+    }
   }catch(e){
     const m=String(e&&(e.name||e.message)||e);
     stopScan();toast(/NotAllowed|Permission/i.test(m)?'لم يُسمح باستخدام الكاميرا. فعّلها من إعدادات المتصفح':/NotFound|Overconstrained/i.test(m)?'لا توجد كاميرا متاحة':(e.message||m));
   }
 }
+function manualScan(){const v=$('#scanman').value.trim();if(!v)return;const t=scanTarget;stopScan();deliverScan(t,v)}
 async function stopScan(){
   $('#scanner').classList.remove('open');
   if(qrInst){const i=qrInst;qrInst=null;try{if(i.isScanning)await i.stop();i.clear()}catch(_){}}
 }
 function useReader(){const t=scanTarget;stopScan().then(()=>startReader(t))}
+/* القارئ الخارجي والكيبورد على العربي: تحويل الحروف إلى مقابلها الإنكليزي */
+const AR2EN={'ض':'q','ص':'w','ث':'e','ق':'r','ف':'t','غ':'y','ع':'u','ه':'i','خ':'o','ح':'p','ش':'a','س':'s','ي':'d','ب':'f','ل':'g','ا':'h','ت':'j','ن':'k','م':'l','ئ':'z','ء':'x','ؤ':'c','ر':'v','ى':'n','ة':'m','لا':'b','ط':"'",'ك':';','ظ':'/','ز':'.','و':','};
+const arToEn=t=>enDigits(t).replace(/لا/g,'b').replace(/[؀-ۿ]/g,ch=>AR2EN[ch]??ch);
+const burst=new WeakMap();
+document.addEventListener('keydown',e=>{
+  const el=e.target;if(!el.closest||!el.closest('.sbox')||readerEl===el)return;
+  if(e.key&&e.key.length===1){const a=burst.get(el)||[];a.push(performance.now());if(a.length>40)a.shift();burst.set(el,a);return}
+  if(e.key==='Enter'){
+    const a=burst.get(el)||[];burst.delete(el);
+    const fast=a.length>=4&&(a[a.length-1]-a[0])/(a.length-1)<45;
+    if(!fast)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const v=arToEn(el.value).trim();
+    if(el.id==='q'){q=v;deliverScan('q',v)}else deliverScan(el.id,v);
+  }
+},true);
 /* -- تسليم النتيجة -- */
 function deliverScan(id,text){
   text=enDigits(text);
@@ -1191,13 +1232,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cbOpen&&$('#modal'
 
 /* ---------- أرقام إنكليزية + الانتقال بالإنتر ---------- */
 document.addEventListener('input',e=>{
-  const el=e.target;if(!el.matches||!el.matches('input.num,input.en,input.expr'))return;
+  const el=e.target;if(!el.matches||!el.matches('input.num,input.en,input.expr,#q'))return;
   let v=enDigits(el.value);
   if(el.classList.contains('num'))v=v.replace(/,/g,'.').replace(/[^0-9.\-]/g,'');
   if(v!==el.value){const p=el.selectionStart,d=el.value.length-v.length;el.value=v;try{el.setSelectionRange(p-d,p-d)}catch(_){}}
 },true);
 const FOCUSABLE='input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([disabled]),select:not([disabled])';
-function fieldScope(el){return el.closest('#auth')||el.closest('#modal')||el.closest('main')}
+function fieldScope(el){return el.closest('#auth')||el.closest('#scanner')||el.closest('#modal')||el.closest('main')||document.body}
 document.addEventListener('focusin',e=>{
   const el=e.target;if(!el.matches||!el.matches(FOCUSABLE)||el.id==='q')return;
   const all=[...fieldScope(el).querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent);

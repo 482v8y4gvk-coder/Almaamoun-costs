@@ -103,6 +103,8 @@ label select{background-image:linear-gradient(45deg,transparent 50%,#64748b 50%)
 label input:focus,label select:focus{border-color:var(--pri2)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:0 12px}
+@media(max-width:1400px){.grid4{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.grid3{grid-template-columns:1fr 1fr}}
 .seg{display:flex;background:#eef1f5;border-radius:11px;padding:4px;margin-bottom:14px}
 .seg button{flex:1;border:none;background:none;padding:9px 4px;border-radius:8px;cursor:pointer;font-weight:700;color:var(--mut);font-size:15px}
@@ -124,6 +126,20 @@ label input:focus,label select:focus{border-color:var(--pri2)}
 .line .t b{display:block}.line .t small{color:var(--mut);font-size:12px;direction:ltr;display:block;text-align:right}
 .lhead{font-size:13px;color:var(--mut);font-weight:700;border-bottom:1px solid var(--bd)}
 @media(max-width:700px){.line{grid-template-columns:1fr 1fr 40px;grid-template-areas:"g m d" "q t t"}.lhead{display:none}}
+.cb{position:relative}
+input.cbi{padding-left:30px!important;background-image:linear-gradient(45deg,transparent 50%,#64748b 50%),linear-gradient(135deg,#64748b 50%,transparent 50%);background-position:12px 52%,17px 52%;background-size:5px 5px;background-repeat:no-repeat}
+.cbl{display:none;position:absolute;top:100%;right:0;left:0;z-index:70;background:#fff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.16);max-height:270px;overflow:auto;margin-top:4px;color:var(--txt);font-size:15px;min-width:200px}
+.cbl.open{display:block}
+.cbo{padding:10px 12px;cursor:pointer;display:flex;gap:8px;align-items:center;border-bottom:1px solid #f3f4f6}
+.cbo:last-child{border-bottom:none}
+.cbo.hi{background:#e6edf7}
+.cbo.sel span{font-weight:800;color:var(--pri)}
+.cbo small{color:var(--mut);font-size:12px;background:#f1f5f9;border-radius:6px;padding:1px 6px}
+.cbo em{margin-inline-start:auto;font-style:normal;color:var(--mut);font-size:13px;direction:ltr}
+.cbe{padding:12px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#eef1f5;border-radius:20px;padding:6px 6px 6px 12px;font-weight:600}
+.chip button{border:none;background:#fff;color:var(--bad);width:24px;height:24px;border-radius:50%;cursor:pointer}
 .boxt{font-weight:800;font-size:15px;margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
 .pc{display:grid;grid-template-columns:70px 1fr 1fr 40px;gap:8px;padding:6px 0}
 .pc.ph2{font-size:13px;color:var(--mut);font-weight:700;padding:4px 0 0}
@@ -202,6 +218,7 @@ let S = {usd:50, cur:'ج.م', dec:2, base:'cost', discs:[{id:'d1',name:'جملة
 function normS(){
   if(!Array.isArray(S.discs)||!S.discs.length)S.discs=[{id:'d1',name:'جملة الجملة',pct:S.disc!=null?num(S.disc):20}];
   if(!S.discs.find(d=>d.id===S.defDisc))S.defDisc=S.discs[0].id;
+  if(!Array.isArray(S.units)||!S.units.length)S.units=['متر','كيلو','غرام','قطعة','ياردة','رول','لتر','دزينة'];
 }
 /* يحوّل الكمية المكتوبة كعملية حسابية إلى رقم: 2.2*2.4 ، 220*240/10000 */
 function evalExpr(s){
@@ -295,13 +312,14 @@ function discOf(p){
 function calc(p){
   const mat=(p.lines||[]).reduce((s,l)=>s+lineVal(l).total,0);
   const labor=mat*num(p.labor)/100;
-  const cost=mat+labor;
+  const transport=num(p.transport);
+  const cost=mat+labor+transport;
   const consumer=num(p.consumer);
   const disc=num(discOf(p).pct);
   const whole=consumer*(1-disc/100);
   const profit=whole-cost;
   const pct=S.base==='sale'?(whole>0?profit/whole*100:0):(cost>0?profit/cost*100:0);
-  return {mat,labor,cost,consumer,disc,whole,profit,pct};
+  return {mat,labor,transport,cost,consumer,disc,whole,profit,pct};
 }
 function suggestConsumer(cost,min,disc){
   if(cost<=0)return 0;
@@ -357,7 +375,7 @@ V.dash=()=>{
     return `<div class="row" onclick="selPG='${g.id}';go('cost')">
       <div class="rmain"><b>${esc(g.name)}</b><small>${gr.length} صنف · الحد الأدنى ${fmtP(num(g.minProfit))}</small></div>
       <div class="rval">${priced.length?fmtP(avg):'—'}<small>${lw?`<span class="badc">${lw} أقل من الحد</span>`:'متوسط الربح'}</small></div></div>`}).join('');
-  return `<div class="top"><div><h1>الرئيسية</h1><p>ملخص الأصناف والأرباح</p></div><button class="btn pri" onclick="editProd()">+ منتج جديد</button></div>
+  return `<div class="top"><div><h1>الرئيسية</h1><p>ملخص الأصناف والأرباح</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${xlBtns('all')}<button class="btn pri sm" onclick="editProd()">+ منتج جديد</button></div></div>
   <div class="cards">
     <div class="card stat click" onclick="go('cost')"><div class="k">عدد الأصناف</div><div class="v">${D.products.length}</div><small>${D.prodGroups.length} مجموعة</small></div>
     <div class="card stat ${low.length?'bad':''}"><div class="k">أقل من الحد الأدنى للربح</div><div class="v">${low.length}</div><small>${np.length?np.length+' صنف بدون سعر مستهلك':'كل الأصناف مسعّرة'}</small></div>
@@ -424,7 +442,7 @@ V.mat=()=>{
   const ql=q.trim().toLowerCase();
   const list=byName(ql?D.materials.filter(m=>String(m.name).toLowerCase().includes(ql)):D.materials.filter(m=>m.groupId===selMG));
   const gname=id=>D.matGroups.find(x=>x.id===id)?.name||'';
-  return `<div class="top"><div><h1>المواد الأولية</h1><p>السعر يدوي أو معادلة من مادة أخرى أو بالدولار</p></div></div>
+  return `<div class="top"><div><h1>المواد الأولية</h1><p>السعر يدوي أو معادلة من مادة أخرى أو بالدولار</p></div>${xlBtns('mat')}</div>
   <div class="split">${groupsPanel('matGroups',gs,selMG,id=>D.materials.filter(m=>m.groupId===id).length,'selMG')}
   <div class="panel">
     <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}</h2>
@@ -461,11 +479,11 @@ function drawMat(){
   const u=id?(()=>{const x=usageOf(id);return x.p||x.m?`<p class="note">مستخدمة في ${x.p} منتج${x.m?' و '+x.m+' مادة':''}</p>`:''})():'';
   openModal(`<h3>${id?'تعديل':'إضافة'} مادة</h3>
   <label>اسم المادة<input id="f_name" value="${esc(M.name)}" oninput="M.name=this.value"></label>
-  <div class="grid2"><label>المجموعة<select onchange="M.groupId=this.value">${byName(D.matGroups).map(g=>`<option value="${g.id}" ${g.id===M.groupId?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label>
-  <label>الوحدة<input value="${esc(M.unit)}" placeholder="متر / كيلو / قطعة" oninput="M.unit=this.value"></label></div>
+  <div class="grid2"><label>المجموعة${combo('m_g',{opts:gOpts(D.matGroups),val:M.groupId,onPick:v=>M.groupId=v})}</label>
+  <label>الوحدة${combo('m_u',{opts:[...new Set([...S.units,...(M.unit?[M.unit]:[])])].map(u=>({v:u,l:u})),val:M.unit,ph:'اختر أو اكتب وحدة جديدة',onPick:v=>M.unit=v,add:addUnit})}</label></div>
   <div class="seg">${[['manual','سعر يدوي'],['calc','معادلة من مادة'],['usd','بالدولار']].map(([k,t])=>`<button class="${M.type===k?'on':''}" onclick="M.type='${k}';drawMat()">${t}</button>`).join('')}</div>
   ${M.type==='manual'?`<label>السعر (${esc(S.cur)})<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.price)}" oninput="M.price=this.value;mPrev()"></label>`:''}
-  ${M.type==='calc'?`<label>المادة المرجعية<select onchange="M.ref=this.value;mPrev()"><option value="">— اختر —</option>${matOptions(M.ref,M.id)}</select></label>
+  ${M.type==='calc'?`<label>المادة المرجعية${combo('m_r',{opts:mOpts(null,M.id),val:M.ref,ph:'اكتب اسم المادة…',onPick:v=>{M.ref=v;mPrev()}})}</label>
      <div class="grid2"><label>÷ مقسومة على<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.div)}" placeholder="1" oninput="M.div=this.value;mPrev()"></label>
      <label>× مضروبة في<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.mul)}" placeholder="1" oninput="M.mul=this.value;mPrev()"></label></div>`:''}
   ${M.type==='usd'?`<label>السعر بالدولار $<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.usd)}" oninput="M.usd=this.value;mPrev()"></label><p class="note">سعر الدولار الحالي: ${fmt(S.usd)} (من الإعدادات)</p>`:''}
@@ -501,7 +519,7 @@ V.cost=()=>{
   const g=gs.find(x=>x.id===selPG);
   const ql=q.trim().toLowerCase();
   const list=byName(ql?D.products.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):D.products.filter(p=>p.groupId===selPG));
-  return `<div class="top"><div><h1>التكاليف</h1><p>تكلفة كل منتج وسعره وربحه</p></div></div>
+  return `<div class="top"><div><h1>التكاليف</h1><p>تكلفة كل منتج وسعره وربحه</p></div>${xlBtns('cost')}</div>
   <div class="split">${groupsPanel('prodGroups',gs,selPG,id=>D.products.filter(p=>p.groupId===id).length,'selPG')}
   <div class="panel">
     <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}${g&&!ql?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
@@ -527,13 +545,13 @@ function normLine(l){
 function editProd(id){
   if(!D.prodGroups.length){go('cost');return toast('أضف مجموعة تكاليف أولاً')}
   const p=id?D.products.find(x=>x.id===id):null;
-  E=p?clean(p):{code:'',name:'',groupId:(selPG&&pgOf(selPG))?selPG:byName(D.prodGroups)[0].id,pieces:[{qty:1,name:'',size:''}],lines:[],labor:'',consumer:'',discId:S.defDisc};
+  E=p?clean(p):{code:'',name:'',groupId:(selPG&&pgOf(selPG))?selPG:byName(D.prodGroups)[0].id,pieces:[{qty:1,name:'',size:''}],lines:[],labor:'',transport:'',consumer:'',discId:S.defDisc};
   E.lines=(E.lines||[]).map(normLine);E.pieces=E.pieces||[];
   if(!E.discId||!S.discs.find(d=>d.id===E.discId))E.discId=S.defDisc;
   openModal(`<div class="mhead"><h3>${id?'تعديل منتج':'منتج جديد'}</h3><button class="btn sm" onclick="closeProd()">✕ إغلاق</button></div>
   <div class="grid3"><label>كود المنتج<input class="en" value="${esc(E.code)}" oninput="E.code=this.value"></label>
   <label>اسم المنتج<input id="f_name" value="${esc(E.name)}" oninput="E.name=this.value"></label>
-  <label>مجموعة التكاليف<select onchange="E.groupId=this.value;upd()">${byName(D.prodGroups).map(g=>`<option value="${g.id}" ${g.id===E.groupId?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label></div>
+  <label>مجموعة التكاليف${combo('p_g',{opts:gOpts(D.prodGroups),val:E.groupId,onPick:v=>{E.groupId=v;upd()}})}</label></div>
   <div class="ped"><div>
     <div class="lbox"><div class="boxt"><span>القطع والقياسات <small id="pcnt" style="color:var(--mut);font-weight:500"></small></span><button class="btn sm" onclick="E.pieces.push({qty:1,name:'',size:''});drawPieces()">+ قطعة</button></div>
     <div id="pieces"></div></div>
@@ -542,10 +560,11 @@ function editProd(id){
     <div id="lines"></div>
     <p class="note" style="margin:8px 0 0">الكمية تقبل عملية حسابية مثل <span dir="ltr" style="unicode-bidi:isolate">(2.5+2.5+1)</span> أو <span dir="ltr" style="unicode-bidi:isolate">2.2*2.4</span>، وتُضرب في سعر المادة.</p>
     <div class="ladd"><button class="btn sm pri" onclick="addLine()">+ مادة من المواد الأولية</button><button class="btn sm" onclick="addLine(1)">+ بند يدوي</button></div></div>
-    <div class="grid3">
+    <div class="grid4">
       <label>أجور التصنيع %<input class="num" inputmode="decimal" autocomplete="off" value="${esc(E.labor)}" oninput="E.labor=this.value;upd()"></label>
+      <label>أجور النقل (${esc(S.cur)})<input class="num" inputmode="decimal" autocomplete="off" value="${esc(E.transport)}" oninput="E.transport=this.value;upd()"></label>
       <label>سعر المستهلك<input id="f_cons" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.consumer)}" oninput="E.consumer=this.value;upd()"></label>
-      <label>خصم جملة الجملة<select onchange="E.discId=this.value;upd()">${S.discs.map(d=>`<option value="${d.id}" ${d.id===E.discId?'selected':''}>${esc(d.name)} — ${fmtP(num(d.pct),4)}</option>`).join('')}</select></label>
+      <label>خصم جملة الجملة${combo('p_d',{opts:S.discs.map(d=>({v:d.id,l:d.name,sub:fmtP(num(d.pct),4)})),val:E.discId,onPick:v=>{E.discId=v;upd()}})}</label>
     </div>
   </div>
   <div><div class="sum" id="sum"></div><div id="sug"></div>
@@ -577,8 +596,8 @@ function drawLines(){
     ${l.kind==='manual'
       ?`<div class="g"><input placeholder="اسم البند" value="${esc(l.name)}" oninput="E.lines[${i}].name=this.value"></div>
         <div class="m"><input placeholder="السعر" class="num" inputmode="decimal" autocomplete="off" value="${esc(l.price)}" oninput="E.lines[${i}].price=this.value;upd()"></div>`
-      :`<div class="g"><select onchange="E.lines[${i}].g=this.value;E.lines[${i}].mat='';drawLines()">${gopts(l.g)}</select></div>
-        <div class="m"><select onchange="E.lines[${i}].mat=this.value;upd()"><option value="">— المادة —</option>${l.g?matOptions(l.mat,null,l.g):''}</select></div>`}
+      :`<div class="g">${combo('lg'+i,{opts:gOpts(D.matGroups),val:l.g,ph:'المجموعة',onPick:v=>{const L=E.lines[i];if(L.g!==v){L.g=v;L.mat='';drawLines()}}})}</div>
+        <div class="m">${combo('lm'+i,{opts:mOpts(l.g||null),val:l.mat,ph:'اكتب اسم المادة…',onPick:v=>{const L=E.lines[i];L.mat=v;if(!L.g){L.g=getMat(v)?.groupId||'';drawLines()}else upd()}})}</div>`}
     <div class="q"><input class="expr" id="lq${i}" value="${esc(l.qtyExpr)}" placeholder="(2.5+2.5+1)" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="E.lines[${i}].qtyExpr=this.value;upd()"></div>
     <div class="t" id="lt${i}"></div>
     <div class="d"><button class="ico" onclick="E.lines.splice(${i},1);drawLines()">✕</button></div></div>`).join('')
@@ -594,6 +613,7 @@ function upd(){
   $('#sum').innerHTML=`
    <div class="r"><span>مجموع المواد</span><b>${fmt(c.mat)}</b></div>
    <div class="r"><span>أجور التصنيع (${fmtP(num(E.labor))})</span><b>${fmt(c.labor)}</b></div>
+   <div class="r"><span>أجور النقل</span><b>${fmt(c.transport)}</b></div>
    <div class="r big"><span>إجمالي التكلفة</span><b>${money(c.cost)}</b></div>
    <div class="r"><span>سعر المستهلك</span><b>${fmt(c.consumer)}</b></div>
    <div class="r"><span>${esc(discOf(E).name)} (${fmtP(c.disc,4)})</span><b>− ${fmt(c.consumer-c.whole)}</b></div>
@@ -628,7 +648,7 @@ function closeProd(){E=null;closeModal()}
 V.set=()=>{
   const u=USE_FB&&firebase.auth().currentUser;
   const used=id=>D.products.filter(p=>(p.discId||S.defDisc)===id).length;
-  return `<div class="top"><div><h1>الإعدادات</h1><p>القيم العامة للحسابات</p></div></div>
+  return `<div class="top"><div><h1>الإعدادات</h1><p>القيم العامة للحسابات</p></div>${xlBtns('all')}</div>
   <div class="dgrid"><div>
   <div class="card setsec"><h3>إعدادات عامة</h3>
     <div class="grid2">
@@ -644,9 +664,13 @@ V.set=()=>{
     ${S.discs.map(d=>`<div class="drow"><div class="rmain"><b>${esc(d.name)} ${d.id===S.defDisc?'<span class="badge okb">افتراضي</span>':''}</b><small>${used(d.id)} منتج</small></div>
       <div class="rval">${fmtP(num(d.pct),4)}</div><button class="btn sm" onclick="editDisc('${d.id}')">تعديل</button></div>`).join('')}
   </div></div><div>
+  <div class="card setsec"><h3>وحدات القياس</h3>
+    <div class="chips">${S.units.map(u=>`<span class="chip">${esc(u)}<button title="حذف" onclick="delUnit(decodeURIComponent('${encodeURIComponent(u)}'))">✕</button></span>`).join('')}</div>
+    <div style="display:flex;gap:8px"><input id="s_unit" placeholder="وحدة جديدة" style="flex:1;padding:10px 12px;border:1px solid var(--bd);border-radius:10px"><button class="btn pri" onclick="if(addUnit($('#s_unit').value))toast('تمت الإضافة')">+ إضافة</button></div>
+  </div>
   <div class="card setsec"><h3>Excel</h3>
     <p class="note" style="margin:0 0 12px">تصدير كل البيانات إلى ملف Excel، أو استيراد ملف بنفس الشكل. لإضافة بيانات كثيرة مرة واحدة: صدّر الملف، وأضف صفوفاً جديدة واترك خانة id فارغة، ثم استورده.</p>
-    <div class="mact" style="margin:0"><button class="btn" onclick="exportXlsx()">⬇️ تصدير Excel</button><button class="btn" onclick="$('#impFile').click()">⬆️ استيراد Excel</button></div>
+    <div class="mact" style="margin:0"><button class="btn" onclick="exportXlsx('all')">⬇️ تصدير Excel</button><button class="btn" onclick="impScope='all';$('#impFile').click()">⬆️ استيراد Excel</button></div>
   </div>
   <div class="card setsec"><h3>الحساب</h3>
     <p class="note" style="margin:0 0 12px">${USE_FB?'متصل بـ Firestore'+(u?' — '+esc(u.email):''):'وضع محلي (بدون Firebase)'}</p>
@@ -690,9 +714,9 @@ const XS={ // اسم الورقة: [[المفتاح, عنوان العمود]]
   'مجموعات المواد':[['id','id'],['name','الاسم']],
   'المواد':[['id','id'],['name','الاسم'],['group','المجموعة'],['unit','الوحدة'],['type','النوع'],['price','السعر اليدوي'],['usd','السعر بالدولار'],['ref','المادة المرجعية'],['div','مقسومة على'],['mul','مضروبة في'],['_price','السعر المحسوب']],
   'مجموعات التكاليف':[['id','id'],['name','الاسم'],['minProfit','الحد الأدنى للربح %']],
-  'المنتجات':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['labor','أجور التصنيع %'],['consumer','سعر المستهلك'],['disc','الخصم'],['_cost','التكلفة'],['_whole','سعر جملة الجملة'],['_profit','الربح'],['_pct','نسبة الربح %']],
+  'المنتجات':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['labor','أجور التصنيع %'],['transport','أجور النقل'],['consumer','سعر المستهلك'],['disc','الخصم'],['_cost','التكلفة'],['_whole','سعر جملة الجملة'],['_profit','الربح'],['_pct','نسبة الربح %']],
   'القطع':[['product','كود المنتج'],['pname','اسم المنتج'],['qty','العدد'],['name','القطعة'],['size','المقاس']],
-  'المكونات':[['product','كود المنتج'],['pname','اسم المنتج'],['kind','النوع'],['mgroup','مجموعة المادة'],['mat','المادة / البند'],['price','سعر البند اليدوي'],['qtyExpr','معادلة الكمية'],['_qty','الكمية'],['_unit','سعر الوحدة'],['_total','القيمة']]
+  'المكونات':[['product','كود المنتج'],['pname','اسم المنتج'],['kind','النوع'],['mgroup','مجموعة المادة'],['mat','المادة / البند'],['matId','id المادة'],['price','سعر البند اليدوي'],['qtyExpr','معادلة الكمية'],['_qty','الكمية'],['_unit','سعر الوحدة'],['_total','القيمة']]
 };
 const TYPE_AR={manual:'يدوي',calc:'معادلة',pct:'معادلة',usd:'دولار'};
 const AR_TYPE={'يدوي':'manual','معادلة':'calc','دولار':'usd',manual:'manual',calc:'calc',usd:'usd'};
@@ -713,24 +737,31 @@ function buildRows(){
   R['المنتجات']=[];R['القطع']=[];R['المكونات']=[];
   byName(D.prodGroups).forEach(g=>byName(D.products.filter(p=>p.groupId===g.id)).forEach(p=>{
     const c=calc(p);const key=p.code||p.name;
-    R['المنتجات'].push({id:p.id,code:p.code||'',name:p.name,group:g.name,labor:num(p.labor),consumer:num(p.consumer),disc:discOf(p).name,_cost:r4(c.cost),_whole:r4(c.whole),_profit:r4(c.profit),_pct:c.consumer>0?r4(c.pct):''});
+    R['المنتجات'].push({id:p.id,code:p.code||'',name:p.name,group:g.name,labor:num(p.labor),transport:num(p.transport),consumer:num(p.consumer),disc:discOf(p).name,_cost:r4(c.cost),_whole:r4(c.whole),_profit:r4(c.profit),_pct:c.consumer>0?r4(c.pct):''});
     (p.pieces||[]).forEach(x=>R['القطع'].push({product:key,pname:p.name,qty:x.qty==null||x.qty===''?1:num(x.qty),name:x.name||'',size:x.size||''}));
     (p.lines||[]).forEach(l0=>{const l=normLine(clean(l0));const v=lineVal(l);const m=getMat(l.mat);
-      R['المكونات'].push({product:key,pname:p.name,kind:l.kind==='manual'?'يدوي':'مادة',mgroup:l.kind==='manual'?'':mg(m?.groupId),mat:l.kind==='manual'?(l.name||''):(m?.name||''),price:l.kind==='manual'?num(l.price):'',qtyExpr:String(l.qtyExpr),_qty:r4(v.qty),_unit:r4(v.unit),_total:r4(v.total)})});
+      R['المكونات'].push({product:key,pname:p.name,kind:l.kind==='manual'?'يدوي':'مادة',mgroup:l.kind==='manual'?'':mg(m?.groupId),mat:l.kind==='manual'?(l.name||''):(m?.name||''),matId:l.kind==='manual'?'':(l.mat||''),price:l.kind==='manual'?num(l.price):'',qtyExpr:String(l.qtyExpr),_qty:r4(v.qty),_unit:r4(v.unit),_total:r4(v.total)})});
   }));
   return R;
 }
-function exportXlsx(){
+const XSCOPE={
+  all:{name:'كل البيانات',file:'costs-all',sheets:Object.keys(XS)},
+  mat:{name:'المواد الأولية',file:'materials',sheets:['مجموعات المواد','المواد']},
+  cost:{name:'التكاليف',file:'products',sheets:['مجموعات التكاليف','المنتجات','القطع','المكونات']}
+};
+let impScope='all';
+const xlBtns=sc=>`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" onclick="exportXlsx('${sc}')">⬇️ تصدير Excel</button><button class="btn sm" onclick="impScope='${sc}';$('#impFile').click()">⬆️ استيراد Excel</button></div>`;
+function exportXlsx(sc='all'){
   if(!window.XLSX)return toast('مكتبة Excel لم تُحمّل بعد، تأكد من الإنترنت وأعد المحاولة');
-  const R=buildRows();const wb=XLSX.utils.book_new();
-  Object.entries(XS).forEach(([sh,cols])=>{
+  const R=buildRows();const wb=XLSX.utils.book_new();const keep=XSCOPE[sc].sheets;
+  Object.entries(XS).filter(([sh])=>keep.includes(sh)).forEach(([sh,cols])=>{
     const aoa=[cols.map(c=>c[1])].concat((R[sh]||[]).map(r=>cols.map(c=>r[c[0]]??'')));
     const ws=XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols']=cols.map(c=>({wch:c[0]==='id'?14:Math.max(12,c[1].length+4)}));
     XLSX.utils.book_append_sheet(wb,ws,sh);
   });
   wb.Workbook={Views:[{RTL:true}]};
-  XLSX.writeFile(wb,'costs-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  XLSX.writeFile(wb,XSCOPE[sc].file+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
 }
 /* يحوّل صفوف Excel إلى بيانات البرنامج. يقبل صفوفاً جديدة بدون id، ويربط بالأسماء */
 function parseRows(R){
@@ -752,15 +783,16 @@ function parseRows(R){
   out.materials.forEach(m=>{if(m.type==='calc'){const r=out.materials.find(x=>x.name===m._ref&&x.id!==m.id);m.ref=r?r.id:''}delete m._ref});
   const findMat=(gname,name)=>{const g=out.matGroups.find(x=>x.name===s(gname));return out.materials.find(m=>m.name===s(name)&&(!g||m.groupId===g.id))};
   const prods=(R['المنتجات']||[]).filter(r=>s(r.name)).map(r=>{const dn=s(r.disc);const dd=(set.discs||S.discs).find(d=>d.name===dn);
-    return {id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.prodGroups,r.group),labor:num(r.labor),consumer:num(r.consumer),discId:dd?dd.id:set.defDisc,pieces:[],lines:[]}});
+    return {id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.prodGroups,r.group),labor:num(r.labor),transport:num(r.transport),consumer:num(r.consumer),discId:dd?dd.id:set.defDisc,pieces:[],lines:[]}});
   const findP=k=>{k=s(k);return prods.find(p=>p.code&&p.code===k)||prods.find(p=>p.name===k)};
   (R['القطع']||[]).forEach(r=>{const p=findP(r.product)||findP(r.pname);if(p&&(s(r.name)||s(r.size)))p.pieces.push({qty:s(r.qty)===''?1:num(r.qty),name:s(r.name),size:s(r.size)})});
   const miss=[];
   (R['المكونات']||[]).forEach(r=>{const p=findP(r.product)||findP(r.pname);if(!p)return;
     const q=s(r.qtyExpr)||s(r._qty)||'1';
     if(s(r.kind)==='يدوي')p.lines.push({kind:'manual',name:s(r.mat),price:num(r.price),qtyExpr:q});
-    else{const m=findMat(r.mgroup,r.mat);if(m)p.lines.push({kind:'mat',g:m.groupId,mat:m.id,qtyExpr:q});else miss.push(s(r.mat))}});
+    else{const m=out.materials.find(x=>x.id===s(r.matId))||findMat(r.mgroup,r.mat);if(m)p.lines.push({kind:'mat',g:m.groupId,mat:m.id,qtyExpr:q});else miss.push(s(r.mat))}});
   out.products=prods;
+  set.units=[...new Set([...(S.units||[]),...out.materials.map(m=>m.unit).filter(Boolean)])];
   return {data:out,settings:set,miss};
 }
 async function importData(inp){
@@ -772,9 +804,14 @@ async function importData(inp){
     Object.entries(XS).forEach(([sh,cols])=>{const ws=wb.Sheets[sh];if(!ws)return;
       const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});const head=(aoa[0]||[]).map(h=>String(h).trim());
       R[sh]=aoa.slice(1).filter(r=>r.some(v=>String(v).trim()!=='')).map(r=>{const o={};cols.forEach(([k,h])=>{const i=head.indexOf(h);if(i>=0)o[k]=r[i]});return o})});
-    if(!R['المواد']&&!R['المنتجات'])throw new Error('الملف لا يحتوي أوراق البرنامج');
+    const sc=XSCOPE[impScope]||XSCOPE.all;
+    const found=sc.sheets.filter(sh=>R[sh]);
+    if(!found.length)throw new Error('الملف لا يحتوي أوراق '+sc.name+': '+sc.sheets.join('، '));
+    // الأوراق خارج نطاق هذه الصفحة تبقى كما هي في البرنامج
+    const cur=buildRows();
+    Object.keys(XS).forEach(sh=>{if(!sc.sheets.includes(sh)||!R[sh])R[sh]=cur[sh]});
     const {data,settings,miss}=parseRows(R);
-    const msg=`سيتم استبدال البيانات الحالية بـ:\n${data.materials.length} مادة في ${data.matGroups.length} مجموعة\n${data.products.length} منتج في ${data.prodGroups.length} مجموعة`+(miss.length?`\n\n⚠️ مواد غير موجودة سيتم تجاهلها: ${[...new Set(miss)].slice(0,5).join('، ')}`:'')+'\n\nمتابعة؟';
+    const msg=`استيراد ${sc.name} — سيتم استبدال ${sc.name} الحالية.\nبعد الاستيراد:\n${data.materials.length} مادة في ${data.matGroups.length} مجموعة\n${data.products.length} منتج في ${data.prodGroups.length} مجموعة`+(miss.length?`\n\n⚠️ مواد غير موجودة سيتم تجاهلها: ${[...new Set(miss)].slice(0,5).join('، ')}`:'')+'\n\nمتابعة؟';
     if(!confirm(msg))return;
     await replaceAll(data,settings);
     toast('تم الاستيراد');
@@ -793,11 +830,54 @@ async function replaceAll(data,settings){
   }else{COLS.forEach(c=>D[c]=data[c]);S={...S,...settings};normS();saveLocal();changed()}
 }
 
+/* ---------- قائمة اختيار بالبحث (تكتب الاسم ثم Enter) ---------- */
+const CB={};let cbOpen=null;
+const normAr=s=>enDigits(s).toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+function combo(key,{opts,val,onPick,ph,add}){
+  CB[key]={opts,val,onPick,add};
+  const cur=opts.find(o=>o.v===val);
+  return `<div class="cb"><input class="cbi" data-cb="${key}" value="${esc(cur?cur.l:'')}" placeholder="${esc(ph||'اكتب للبحث…')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><div class="cbl"></div></div>`;
+}
+function cbShow(el,filter){
+  const c=CB[el.dataset.cb];if(!c)return;
+  const f=normAr(filter);
+  let items=c.opts.filter(o=>!f||normAr(o.l).includes(f)||normAr(o.g).includes(f));
+  if(f)items.sort((a,b)=>normAr(b.l).startsWith(f)-normAr(a.l).startsWith(f));
+  if(c.add&&f&&!c.opts.some(o=>normAr(o.l)===f))items=[...items,{v:'__add',l:'+ إضافة «'+filter.trim()+'»',_new:filter.trim()}];
+  let hi=f?0:items.findIndex(o=>o.v===c.val);
+  if(hi<0&&items.length)hi=0;
+  cbOpen={el,c,items,hi:items.length?hi:-1};cbDraw();
+}
+function cbDraw(){
+  const {el,items,hi,c}=cbOpen;const box=el.nextElementSibling;
+  box.innerHTML=items.length?items.map((o,i)=>`<div class="cbo ${i===hi?'hi':''} ${o.v===c.val?'sel':''}" data-i="${i}"><span>${esc(o.l)}</span>${o.g?`<small>${esc(o.g)}</small>`:''}${o.sub!=null?`<em>${esc(o.sub)}</em>`:''}</div>`).join(''):'<div class="cbe">لا توجد نتائج</div>';
+  box.classList.add('open');
+  const h=box.querySelector('.hi');if(h)h.scrollIntoView({block:'nearest'});
+}
+function cbClose(){if(!cbOpen)return;const box=cbOpen.el.nextElementSibling;if(box){box.classList.remove('open');box.innerHTML=''}cbOpen=null}
+function cbRevert(el){const c=CB[el.dataset.cb];if(!c)return;const cur=c.opts.find(o=>o.v===c.val);el.value=cur?cur.l:''}
+function cbPick(o){
+  const {el,c}=cbOpen;cbClose();
+  if(o.v==='__add'){const v=c.add(o._new);if(v==null){cbRevert(el);return}o={v,l:o._new};c.opts.push(o)}
+  c.val=o.v;el.value=o.l;c.onPick(o.v);
+}
+document.addEventListener('focusin',e=>{const el=e.target;if(el.classList&&el.classList.contains('cbi')){try{el.select()}catch(_){}cbShow(el,'')}});
+document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('cbi'))cbShow(el,el.value)});
+document.addEventListener('focusout',e=>{const el=e.target;if(!el.classList||!el.classList.contains('cbi'))return;
+  setTimeout(()=>{if(!cbOpen||cbOpen.el!==el)return;const t=normAr(el.value);const m=t&&cbOpen.c.opts.find(o=>normAr(o.l)===t);
+    if(m&&m.v!==cbOpen.c.val)cbPick(m);else{cbRevert(el);cbClose()}},180)});
+document.addEventListener('mousedown',e=>{if(e.target.closest('.cbl'))e.preventDefault()});
+document.addEventListener('click',e=>{const o=e.target.closest('.cbo');if(o&&cbOpen){const it=cbOpen.items[+o.dataset.i];if(it)cbPick(it)}});
+const gOpts=arr=>byName(arr).map(g=>({v:g.id,l:g.name}));
+const mOpts=(groupId,ex)=>byName(D.materials.filter(m=>(!groupId||m.groupId===groupId)&&m.id!==ex)).map(m=>({v:m.id,l:m.name,g:groupId?'':(D.matGroups.find(x=>x.id===m.groupId)?.name||''),sub:fmt(matPrice(m.id))}));
+function addUnit(n){n=String(n).trim();if(!n)return null;if(!S.units.includes(n))Store.saveSettings({units:[...S.units,n]});return n}
+function delUnit(u){const n=D.materials.filter(m=>m.unit===u).length;if(n&&!confirm(`الوحدة مستخدمة في ${n} مادة. حذفها من القائمة فقط؟`))return;Store.saveSettings({units:S.units.filter(x=>x!==u)})}
+
 /* ---------- نافذة ---------- */
 function openModal(html,wide){const m=$('#modal');m.innerHTML=`<div class="mbox ${wide?'wide':''}"><div class="mform">${html}</div></div>`;m.classList.add('open');m.scrollTop=0;document.body.style.overflow='hidden'}
 function closeModal(){const m=$('#modal');m.classList.remove('open');m.innerHTML='';document.body.style.overflow=''}
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').classList.contains('open')&&!E)closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cbOpen&&$('#modal').classList.contains('open')&&!E)closeModal()});
 
 /* ---------- أرقام إنكليزية + الانتقال بالإنتر ---------- */
 document.addEventListener('input',e=>{
@@ -814,13 +894,26 @@ document.addEventListener('focusin',e=>{
   el.enterKeyHint=all.indexOf(el)===all.length-1?'done':'next';
 });
 document.addEventListener('keydown',e=>{
+  const el=e.target;
+  if(el.classList&&el.classList.contains('cbi')){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
+      if(!cbOpen||cbOpen.el!==el)return cbShow(el,'');
+      const n=cbOpen.items.length;if(!n)return;cbOpen.hi=(cbOpen.hi+(e.key==='ArrowDown'?1:-1)+n)%n;cbDraw();return}
+    if(e.key==='Escape'){if(cbOpen){e.preventDefault();cbRevert(el);cbClose()}return}
+  }
   if(e.key!=='Enter'||e.isComposing)return;
-  const el=e.target;if(!el.matches||!el.matches(FOCUSABLE))return;
+  if(!el.matches||!el.matches(FOCUSABLE))return;
   e.preventDefault();
   if(el.id==='q'){el.blur();return}
   const sc=fieldScope(el);
-  const all=[...sc.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent);
-  const nx=all[all.indexOf(el)+1];
+  let all=[...sc.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent);
+  const idx=all.indexOf(el);
+  if(el.classList.contains('cbi')){
+    if(cbOpen&&cbOpen.el===el&&cbOpen.hi>=0&&el.value.trim()!=='')cbPick(cbOpen.items[cbOpen.hi]);
+    else{cbRevert(el);cbClose()}
+    all=[...sc.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent); // قد تُعاد رسم الشاشة بعد الاختيار
+  }
+  const nx=all[idx+1];
   if(nx){nx.focus();if(nx.select&&nx.tagName==='INPUT')try{nx.select()}catch(_){}}
   else if(sc.id==='auth')doLogin();
   else el.blur();

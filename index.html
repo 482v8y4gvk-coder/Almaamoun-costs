@@ -90,12 +90,13 @@ h1{font-size:25px;margin:0}
 .empty{text-align:center;color:var(--mut);padding:34px 10px}
 .empty b{display:block;color:var(--txt);margin-bottom:6px;font-size:17px}
 /* modal */
-#modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
-#modal.open{display:flex}
-.mbox{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:480px;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch}
-.mbox.wide{max-width:940px}
-.mbox h3{margin:0 0 16px;font-size:20px}
-@media(max-width:860px){#modal{padding:0;align-items:flex-end}.mbox{max-height:92vh;border-radius:18px 18px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}.mbox.wide{max-height:100%;height:100%;border-radius:0;padding:calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}}
+#modal{position:fixed;top:0;bottom:0;left:0;right:230px;background:var(--bg);display:none;z-index:50;overflow:auto;-webkit-overflow-scrolling:touch}
+#modal.open{display:block}
+.mbox{background:#fff;border-radius:var(--r);padding:24px;margin:28px;max-width:1320px;min-height:calc(100% - 56px);box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.mbox h3{margin:0 0 18px;font-size:24px}
+.mbox:not(.wide) .mform{max-width:640px}
+@media(max-width:860px){#modal{right:0}.mbox{margin:0;border-radius:0;min-height:100%;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}}
+input.num,input.en,input.expr{direction:ltr;text-align:right}
 label{display:block;font-size:14px;color:var(--mut);margin-bottom:12px;font-weight:500}
 label input,label select{display:block;width:100%;margin-top:5px;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;color:var(--txt);background:#fff;outline:none;-webkit-appearance:none;appearance:none}
 label select{background-image:linear-gradient(45deg,transparent 50%,#64748b 50%),linear-gradient(135deg,#64748b 50%,transparent 50%);background-position:14px 50%,19px 50%;background-size:5px 5px;background-repeat:no-repeat}
@@ -118,13 +119,14 @@ label input:focus,label select:focus{border-color:var(--pri2)}
 .line>*{min-width:0}
 .line .g{grid-area:g}.line .m{grid-area:m}.line .q{grid-area:q}.line .t{grid-area:t}.line .d{grid-area:d}
 .line select,.line input,.pc input{width:100%;padding:9px 8px;border:1px solid var(--bd);border-radius:8px;background:#fff;outline:none;color:var(--txt)}
-.line .q input{direction:ltr;text-align:left}
+.line .q input{direction:ltr;text-align:left;font-family:ui-monospace,Menlo,monospace;font-size:15px}
 .line .q input.bad{border-color:var(--bad);background:#fff5f5}
 .line .t b{display:block}.line .t small{color:var(--mut);font-size:12px;direction:ltr;display:block;text-align:right}
 .lhead{font-size:13px;color:var(--mut);font-weight:700;border-bottom:1px solid var(--bd)}
 @media(max-width:700px){.line{grid-template-columns:1fr 1fr 40px;grid-template-areas:"g m d" "q t t"}.lhead{display:none}}
 .boxt{font-weight:800;font-size:15px;margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
-.pc{display:grid;grid-template-columns:1fr 1fr 40px;gap:8px;padding:6px 0}
+.pc{display:grid;grid-template-columns:70px 1fr 1fr 40px;gap:8px;padding:6px 0}
+.pc.ph2{font-size:13px;color:var(--mut);font-weight:700;padding:4px 0 0}
 .code{display:inline-block;font-size:12px;padding:1px 7px;border-radius:6px;background:#1e3a5f;color:#fff;margin-inline-end:6px;font-weight:700;direction:ltr}
 .drow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f0f2f5}
 .drow:last-child{border-bottom:none}
@@ -204,7 +206,7 @@ function normS(){
 /* يحوّل الكمية المكتوبة كعملية حسابية إلى رقم: 2.2*2.4 ، 220*240/10000 */
 function evalExpr(s){
   if(s==null||String(s).trim()==='')return 0;
-  const t=String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/[٫,]/g,'.').replace(/−/g,'-');
+  const t=enDigits(s).replace(/^\s*=/,'').replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/,/g,'.').replace(/[−–]/g,'-').replace(/（/g,'(').replace(/）/g,')');
   if(!/^[\d.+\-*/()\s]+$/.test(t))return NaN;
   try{const v=Function('"use strict";return ('+t+')')();return (typeof v==='number'&&isFinite(v))?v:NaN}catch(e){return NaN}
 }
@@ -215,9 +217,10 @@ let MM=null; // materials map cache
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const genId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const num=v=>{const n=parseFloat(String(v??'').replace(/,/g,'.'));return isFinite(n)?n:0};
+const enDigits=v=>String(v??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫]/g,'.').replace(/[٬]/g,'');
+const num=v=>{const n=parseFloat(enDigits(v).replace(/,/g,'.'));return isFinite(n)?n:0};
 const fmt=v=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:+S.dec,maximumFractionDigits:+S.dec});
-const fmtP=v=>Number(v||0).toLocaleString('en-US',{maximumFractionDigits:1})+'%';
+const fmtP=(v,d=2)=>Number(v||0).toLocaleString('en-US',{maximumFractionDigits:d})+'%';
 const money=v=>fmt(v)+' <small style="font-size:.75em;font-weight:500">'+esc(S.cur)+'</small>';
 const byName=a=>[...a].sort((x,y)=>String(x.name).localeCompare(String(y.name),'ar'));
 const clean=o=>JSON.parse(JSON.stringify(o));
@@ -371,7 +374,7 @@ V.dash=()=>{
 };
 function quickUsd(){
   const n=D.materials.filter(m=>m.type==='usd').length;
-  openModal(`<h3>سعر الدولار</h3><label>السعر الحالي<input id="f_usd" type="number" inputmode="decimal" step="any" value="${esc(S.usd)}"></label>
+  openModal(`<h3>سعر الدولار</h3><label>السعر الحالي<input id="f_usd" class="num" inputmode="decimal" autocomplete="off" value="${esc(S.usd)}"></label>
   <p class="note">سيتم تحديث ${n} مادة مسعّرة بالدولار وكل المواد والمنتجات المرتبطة بها تلقائياً.</p>
   <div class="mact"><button class="btn pri" onclick="Store.saveSettings({usd:num($('#f_usd').value)});closeModal();toast('تم تحديث سعر الدولار')">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button></div>`);
   setTimeout(()=>$('#f_usd').select(),50);
@@ -387,7 +390,7 @@ function editGroup(col,id){
   const g=id?D[col].find(x=>x.id===id):{name:'',minProfit:''};
   openModal(`<h3>${id?'تعديل':'إضافة'} مجموعة ${isP?'تكاليف':'مواد'}</h3>
    <label>اسم المجموعة<input id="f_name" value="${esc(g.name)}" placeholder="${isP?'مثال: لحافات':'مثال: قماش'}"></label>
-   ${isP?`<label>الحد الأدنى لنسبة الربح %<input id="f_min" type="number" inputmode="decimal" step="any" value="${esc(g.minProfit)}"></label>`:''}
+   ${isP?`<label>الحد الأدنى لنسبة الربح %<input id="f_min" class="num" inputmode="decimal" autocomplete="off" value="${esc(g.minProfit)}"></label>`:''}
    <div class="mact"><button class="btn pri" onclick="saveGroup('${col}','${id||''}')">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button>
    <span class="sp"></span>${id?`<button class="btn red" onclick="delGroup('${col}','${id}')">حذف</button>`:''}</div>`);
   setTimeout(()=>$('#f_name').focus(),50);
@@ -461,11 +464,11 @@ function drawMat(){
   <div class="grid2"><label>المجموعة<select onchange="M.groupId=this.value">${byName(D.matGroups).map(g=>`<option value="${g.id}" ${g.id===M.groupId?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label>
   <label>الوحدة<input value="${esc(M.unit)}" placeholder="متر / كيلو / قطعة" oninput="M.unit=this.value"></label></div>
   <div class="seg">${[['manual','سعر يدوي'],['calc','معادلة من مادة'],['usd','بالدولار']].map(([k,t])=>`<button class="${M.type===k?'on':''}" onclick="M.type='${k}';drawMat()">${t}</button>`).join('')}</div>
-  ${M.type==='manual'?`<label>السعر (${esc(S.cur)})<input type="number" inputmode="decimal" step="any" value="${esc(M.price)}" oninput="M.price=this.value;mPrev()"></label>`:''}
+  ${M.type==='manual'?`<label>السعر (${esc(S.cur)})<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.price)}" oninput="M.price=this.value;mPrev()"></label>`:''}
   ${M.type==='calc'?`<label>المادة المرجعية<select onchange="M.ref=this.value;mPrev()"><option value="">— اختر —</option>${matOptions(M.ref,M.id)}</select></label>
-     <div class="grid2"><label>÷ مقسومة على<input type="number" inputmode="decimal" step="any" value="${esc(M.div)}" placeholder="1" oninput="M.div=this.value;mPrev()"></label>
-     <label>× مضروبة في<input type="number" inputmode="decimal" step="any" value="${esc(M.mul)}" placeholder="1" oninput="M.mul=this.value;mPrev()"></label></div>`:''}
-  ${M.type==='usd'?`<label>السعر بالدولار $<input type="number" inputmode="decimal" step="any" value="${esc(M.usd)}" oninput="M.usd=this.value;mPrev()"></label><p class="note">سعر الدولار الحالي: ${fmt(S.usd)} (من الإعدادات)</p>`:''}
+     <div class="grid2"><label>÷ مقسومة على<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.div)}" placeholder="1" oninput="M.div=this.value;mPrev()"></label>
+     <label>× مضروبة في<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.mul)}" placeholder="1" oninput="M.mul=this.value;mPrev()"></label></div>`:''}
+  ${M.type==='usd'?`<label>السعر بالدولار $<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.usd)}" oninput="M.usd=this.value;mPrev()"></label><p class="note">سعر الدولار الحالي: ${fmt(S.usd)} (من الإعدادات)</p>`:''}
   <div class="preview"><span id="mform">السعر المحسوب</span><span id="mprev"></span></div>${u}
   <div class="mact"><button class="btn pri" onclick="saveMat()">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
   ${id?`<button class="btn red" onclick="delMat('${id}')">حذف</button>`:''}</div>`);
@@ -491,7 +494,7 @@ function delMat(id){
 }
 
 /* ---------- التكاليف ---------- */
-const piecesText=p=>(p.pieces||[]).filter(x=>x.name||x.size).map(x=>esc(x.name)+(x.size?' '+`<bdi dir="ltr">${esc(x.size)}</bdi>`:'')).join('، ');
+const piecesText=p=>(p.pieces||[]).filter(x=>x.name||x.size).map(x=>`${x.qty==null||x.qty===''?1:num(x.qty)} ${esc(x.name)}`+(x.size?' '+`<bdi dir="ltr">${esc(x.size)}</bdi>`:'')).join('، ');
 V.cost=()=>{
   const gs=byName(D.prodGroups);
   if(!gs.find(g=>g.id===selPG))selPG=gs[0]?.id||null;
@@ -506,7 +509,7 @@ V.cost=()=>{
       <button class="btn sm pri" onclick="editProd()">+ منتج</button></div>
     <input class="search" id="q" placeholder="🔍 بحث بالاسم أو الكود…" value="${esc(q)}" oninput="q=this.value;render()">
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: لحافات، ملايات</div>':
-      list.length?list.map(p=>{const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=(p.pieces||[]).length;return `<div class="row prow" onclick="editProd('${p.id}')">
+      list.length?list.map(p=>{const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=+pieceCount(p).toFixed(2);return `<div class="row prow" onclick="editProd('${p.id}')">
         <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b>
         <small>${ql?esc(pg?.name||'')+' · ':''}${pcs?pcs+' قطعة: '+piecesText(p):'بدون قياسات'} · ${esc(discOf(p).name)}</small>
         ${s==='low'?' <span class="badge low">أقل من الحد</span>':s==='np'?' <span class="badge np">بدون سعر</span>':''}</div>
@@ -524,25 +527,25 @@ function normLine(l){
 function editProd(id){
   if(!D.prodGroups.length){go('cost');return toast('أضف مجموعة تكاليف أولاً')}
   const p=id?D.products.find(x=>x.id===id):null;
-  E=p?clean(p):{code:'',name:'',groupId:(selPG&&pgOf(selPG))?selPG:byName(D.prodGroups)[0].id,pieces:[{name:'',size:''}],lines:[],labor:'',consumer:'',discId:S.defDisc};
+  E=p?clean(p):{code:'',name:'',groupId:(selPG&&pgOf(selPG))?selPG:byName(D.prodGroups)[0].id,pieces:[{qty:1,name:'',size:''}],lines:[],labor:'',consumer:'',discId:S.defDisc};
   E.lines=(E.lines||[]).map(normLine);E.pieces=E.pieces||[];
   if(!E.discId||!S.discs.find(d=>d.id===E.discId))E.discId=S.defDisc;
   openModal(`<div class="mhead"><h3>${id?'تعديل منتج':'منتج جديد'}</h3><button class="btn sm" onclick="closeProd()">✕ إغلاق</button></div>
-  <div class="grid3"><label>كود المنتج<input value="${esc(E.code)}" dir="ltr" oninput="E.code=this.value"></label>
+  <div class="grid3"><label>كود المنتج<input class="en" value="${esc(E.code)}" oninput="E.code=this.value"></label>
   <label>اسم المنتج<input id="f_name" value="${esc(E.name)}" oninput="E.name=this.value"></label>
   <label>مجموعة التكاليف<select onchange="E.groupId=this.value;upd()">${byName(D.prodGroups).map(g=>`<option value="${g.id}" ${g.id===E.groupId?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label></div>
   <div class="ped"><div>
-    <div class="lbox"><div class="boxt"><span>القطع والقياسات <small id="pcnt" style="color:var(--mut);font-weight:500"></small></span><button class="btn sm" onclick="E.pieces.push({name:'',size:''});drawPieces()">+ قطعة</button></div>
+    <div class="lbox"><div class="boxt"><span>القطع والقياسات <small id="pcnt" style="color:var(--mut);font-weight:500"></small></span><button class="btn sm" onclick="E.pieces.push({qty:1,name:'',size:''});drawPieces()">+ قطعة</button></div>
     <div id="pieces"></div></div>
     <div class="lbox"><div class="boxt"><span>مكونات التكلفة</span></div>
     <div class="line lhead"><span class="g">المجموعة</span><span class="m">المادة</span><span class="q">الكمية (معادلة)</span><span class="t">القيمة</span><span class="d"></span></div>
     <div id="lines"></div>
-    <p class="note" style="margin:8px 0 0">الكمية تقبل عملية حسابية مثل <bdi dir="ltr">2.2*2.4</bdi> أو <bdi dir="ltr">220*240/10000</bdi>، وتُضرب في سعر المادة.</p>
+    <p class="note" style="margin:8px 0 0">الكمية تقبل عملية حسابية مثل <span dir="ltr" style="unicode-bidi:isolate">(2.5+2.5+1)</span> أو <span dir="ltr" style="unicode-bidi:isolate">2.2*2.4</span>، وتُضرب في سعر المادة.</p>
     <div class="ladd"><button class="btn sm pri" onclick="addLine()">+ مادة من المواد الأولية</button><button class="btn sm" onclick="addLine(1)">+ بند يدوي</button></div></div>
     <div class="grid3">
-      <label>أجور التصنيع %<input type="number" inputmode="decimal" step="any" value="${esc(E.labor)}" oninput="E.labor=this.value;upd()"></label>
-      <label>سعر المستهلك<input id="f_cons" type="number" inputmode="decimal" step="any" value="${esc(E.consumer)}" oninput="E.consumer=this.value;upd()"></label>
-      <label>خصم جملة الجملة<select onchange="E.discId=this.value;upd()">${S.discs.map(d=>`<option value="${d.id}" ${d.id===E.discId?'selected':''}>${esc(d.name)} (${num(d.pct)}%)</option>`).join('')}</select></label>
+      <label>أجور التصنيع %<input class="num" inputmode="decimal" autocomplete="off" value="${esc(E.labor)}" oninput="E.labor=this.value;upd()"></label>
+      <label>سعر المستهلك<input id="f_cons" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.consumer)}" oninput="E.consumer=this.value;upd()"></label>
+      <label>خصم جملة الجملة<select onchange="E.discId=this.value;upd()">${S.discs.map(d=>`<option value="${d.id}" ${d.id===E.discId?'selected':''}>${esc(d.name)} — ${fmtP(num(d.pct),4)}</option>`).join('')}</select></label>
     </div>
   </div>
   <div><div class="sum" id="sum"></div><div id="sug"></div>
@@ -553,13 +556,16 @@ function editProd(id){
   if(!id)setTimeout(()=>$('#f_name').focus(),50);
 }
 function drawPieces(){
-  $('#pieces').innerHTML=E.pieces.length?E.pieces.map((x,i)=>`<div class="pc">
-    <input placeholder="القطعة (مثال: لحاف)" value="${esc(x.name)}" oninput="E.pieces[${i}].name=this.value">
-    <input dir="ltr" style="text-align:right" placeholder="القياس (مثال: 220×240)" value="${esc(x.size)}" oninput="E.pieces[${i}].size=this.value">
+  $('#pieces').innerHTML=E.pieces.length?'<div class="pc ph2"><span>العدد</span><span>اسم القطعة</span><span>المقاس</span><span></span></div>'+E.pieces.map((x,i)=>`<div class="pc">
+    <input class="num" inputmode="decimal" autocomplete="off" value="${esc(x.qty??1)}" oninput="E.pieces[${i}].qty=this.value;pcCount()">
+    <input placeholder="مثال: مخدة" value="${esc(x.name)}" oninput="E.pieces[${i}].name=this.value">
+    <input class="en" placeholder="مثال: 50×70" value="${esc(x.size)}" oninput="E.pieces[${i}].size=this.value">
     <button class="ico" onclick="E.pieces.splice(${i},1);drawPieces()">✕</button></div>`).join('')
     :'<div class="note" style="margin:8px 0">لا توجد قطع</div>';
-  $('#pcnt').textContent=E.pieces.length?`(${E.pieces.length} قطعة)`:'';
+  pcCount();
 }
+const pieceCount=p=>(p.pieces||[]).reduce((s,x)=>s+(x.qty==null||x.qty===''?1:num(x.qty)),0);
+function pcCount(){const el=$('#pcnt');if(el){const n=pieceCount(E);el.textContent=n?`(${+n.toFixed(2)} قطعة)`:''}}
 function addLine(manual){
   const lastG=[...E.lines].reverse().find(l=>l.kind!=='manual')?.g;
   E.lines.push(manual?{kind:'manual',name:'',price:'',qtyExpr:'1'}:{kind:'mat',g:lastG||byName(D.matGroups)[0]?.id||'',mat:'',qtyExpr:'1'});
@@ -570,10 +576,10 @@ function drawLines(){
   $('#lines').innerHTML=E.lines.length?E.lines.map((l,i)=>`<div class="line">
     ${l.kind==='manual'
       ?`<div class="g"><input placeholder="اسم البند" value="${esc(l.name)}" oninput="E.lines[${i}].name=this.value"></div>
-        <div class="m"><input placeholder="السعر" type="number" inputmode="decimal" step="any" value="${esc(l.price)}" oninput="E.lines[${i}].price=this.value;upd()"></div>`
+        <div class="m"><input placeholder="السعر" class="num" inputmode="decimal" autocomplete="off" value="${esc(l.price)}" oninput="E.lines[${i}].price=this.value;upd()"></div>`
       :`<div class="g"><select onchange="E.lines[${i}].g=this.value;E.lines[${i}].mat='';drawLines()">${gopts(l.g)}</select></div>
         <div class="m"><select onchange="E.lines[${i}].mat=this.value;upd()"><option value="">— المادة —</option>${l.g?matOptions(l.mat,null,l.g):''}</select></div>`}
-    <div class="q"><input id="lq${i}" value="${esc(l.qtyExpr)}" placeholder="الكمية" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="E.lines[${i}].qtyExpr=this.value;upd()"></div>
+    <div class="q"><input class="expr" id="lq${i}" value="${esc(l.qtyExpr)}" placeholder="(2.5+2.5+1)" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="E.lines[${i}].qtyExpr=this.value;upd()"></div>
     <div class="t" id="lt${i}"></div>
     <div class="d"><button class="ico" onclick="E.lines.splice(${i},1);drawLines()">✕</button></div></div>`).join('')
     :'<div class="empty" style="padding:18px">أضف المواد التي يتكون منها المنتج</div>';
@@ -590,7 +596,7 @@ function upd(){
    <div class="r"><span>أجور التصنيع (${fmtP(num(E.labor))})</span><b>${fmt(c.labor)}</b></div>
    <div class="r big"><span>إجمالي التكلفة</span><b>${money(c.cost)}</b></div>
    <div class="r"><span>سعر المستهلك</span><b>${fmt(c.consumer)}</b></div>
-   <div class="r"><span>${esc(discOf(E).name)} (${fmtP(c.disc)})</span><b>− ${fmt(c.consumer-c.whole)}</b></div>
+   <div class="r"><span>${esc(discOf(E).name)} (${fmtP(c.disc,4)})</span><b>− ${fmt(c.consumer-c.whole)}</b></div>
    <div class="r big"><span>سعر جملة الجملة</span><b>${money(c.whole)}</b></div>
    <div class="r"><span>الربح (قيمة)</span><b class="${c.consumer>0?(low?'badc':'okc'):''}">${fmt(c.profit)}</b></div>
    <div class="r big"><span>نسبة الربح</span><b class="${c.consumer>0?(low?'badc':'okc'):''}">${c.consumer>0?fmtP(c.pct):'—'}</b></div>
@@ -601,7 +607,7 @@ function upd(){
 function useSug(v){const r=+(Math.ceil(v*100)/100).toFixed(2);E.consumer=r;$('#f_cons').value=r;upd()}
 function cleanProd(){
   E.lines=E.lines.filter(l=>l.kind==='manual'?(l.name||num(l.price)):l.mat);
-  E.pieces=E.pieces.filter(x=>String(x.name).trim()||String(x.size).trim());
+  E.pieces=E.pieces.filter(x=>String(x.name).trim()||String(x.size).trim()).map(x=>({...x,qty:x.qty===''||x.qty==null?1:num(x.qty)}));
   E.code=String(E.code||'').trim();
 }
 function saveProd(){
@@ -626,7 +632,7 @@ V.set=()=>{
   <div class="dgrid"><div>
   <div class="card setsec"><h3>إعدادات عامة</h3>
     <div class="grid2">
-      <label>سعر الدولار<input id="s_usd" type="number" inputmode="decimal" step="any" value="${esc(S.usd)}"></label>
+      <label>سعر الدولار<input id="s_usd" class="num" inputmode="decimal" autocomplete="off" value="${esc(S.usd)}"></label>
       <label>رمز العملة<input id="s_cur" value="${esc(S.cur)}"></label>
       <label>الخانات العشرية<select id="s_dec">${[0,1,2,3].map(n=>`<option ${+S.dec===n?'selected':''}>${n}</option>`).join('')}</select></label>
       <label>نسبة الربح تُحسب على<select id="s_base"><option value="cost">التكلفة</option><option value="sale" ${S.base==='sale'?'selected':''}>سعر جملة الجملة</option></select></label>
@@ -636,7 +642,7 @@ V.set=()=>{
   <div class="card setsec"><h3 style="display:flex;justify-content:space-between;align-items:center">خصومات جملة الجملة <button class="btn sm pri" onclick="editDisc()">+ خصم</button></h3>
     <p class="note" style="margin:0 0 6px">تختار واحداً منها داخل كل منتج. الخصم الافتراضي يُطبّق على المنتجات الجديدة.</p>
     ${S.discs.map(d=>`<div class="drow"><div class="rmain"><b>${esc(d.name)} ${d.id===S.defDisc?'<span class="badge okb">افتراضي</span>':''}</b><small>${used(d.id)} منتج</small></div>
-      <div class="rval">${fmtP(num(d.pct))}</div><button class="btn sm" onclick="editDisc('${d.id}')">تعديل</button></div>`).join('')}
+      <div class="rval">${fmtP(num(d.pct),4)}</div><button class="btn sm" onclick="editDisc('${d.id}')">تعديل</button></div>`).join('')}
   </div></div><div>
   <div class="card setsec"><h3>Excel</h3>
     <p class="note" style="margin:0 0 12px">تصدير كل البيانات إلى ملف Excel، أو استيراد ملف بنفس الشكل. لإضافة بيانات كثيرة مرة واحدة: صدّر الملف، وأضف صفوفاً جديدة واترك خانة id فارغة، ثم استورده.</p>
@@ -655,7 +661,7 @@ function editDisc(id){
   const d=id?S.discs.find(x=>x.id===id):{name:'',pct:''};
   openModal(`<h3>${id?'تعديل':'إضافة'} خصم</h3>
   <label>الاسم<input id="f_dn" value="${esc(d.name)}" placeholder="مثال: جملة الجملة، موزع، كبار العملاء"></label>
-  <label>نسبة الخصم من سعر المستهلك %<input id="f_dp" type="number" inputmode="decimal" step="any" value="${esc(d.pct)}"></label>
+  <label>نسبة الخصم من سعر المستهلك %<input id="f_dp" class="num" inputmode="decimal" autocomplete="off" value="${esc(d.pct)}"></label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input id="f_dd" type="checkbox" style="width:auto;margin:0" ${id&&id===S.defDisc?'checked':''}> الخصم الافتراضي للمنتجات الجديدة</label>
   <div class="mact"><button class="btn pri" onclick="saveDisc('${id||''}')">حفظ</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
   ${id?`<button class="btn red" onclick="delDisc('${id}')">حذف</button>`:''}</div>`);
@@ -685,7 +691,7 @@ const XS={ // اسم الورقة: [[المفتاح, عنوان العمود]]
   'المواد':[['id','id'],['name','الاسم'],['group','المجموعة'],['unit','الوحدة'],['type','النوع'],['price','السعر اليدوي'],['usd','السعر بالدولار'],['ref','المادة المرجعية'],['div','مقسومة على'],['mul','مضروبة في'],['_price','السعر المحسوب']],
   'مجموعات التكاليف':[['id','id'],['name','الاسم'],['minProfit','الحد الأدنى للربح %']],
   'المنتجات':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['labor','أجور التصنيع %'],['consumer','سعر المستهلك'],['disc','الخصم'],['_cost','التكلفة'],['_whole','سعر جملة الجملة'],['_profit','الربح'],['_pct','نسبة الربح %']],
-  'القطع':[['product','كود المنتج'],['pname','اسم المنتج'],['name','القطعة'],['size','القياس']],
+  'القطع':[['product','كود المنتج'],['pname','اسم المنتج'],['qty','العدد'],['name','القطعة'],['size','المقاس']],
   'المكونات':[['product','كود المنتج'],['pname','اسم المنتج'],['kind','النوع'],['mgroup','مجموعة المادة'],['mat','المادة / البند'],['price','سعر البند اليدوي'],['qtyExpr','معادلة الكمية'],['_qty','الكمية'],['_unit','سعر الوحدة'],['_total','القيمة']]
 };
 const TYPE_AR={manual:'يدوي',calc:'معادلة',pct:'معادلة',usd:'دولار'};
@@ -708,7 +714,7 @@ function buildRows(){
   byName(D.prodGroups).forEach(g=>byName(D.products.filter(p=>p.groupId===g.id)).forEach(p=>{
     const c=calc(p);const key=p.code||p.name;
     R['المنتجات'].push({id:p.id,code:p.code||'',name:p.name,group:g.name,labor:num(p.labor),consumer:num(p.consumer),disc:discOf(p).name,_cost:r4(c.cost),_whole:r4(c.whole),_profit:r4(c.profit),_pct:c.consumer>0?r4(c.pct):''});
-    (p.pieces||[]).forEach(x=>R['القطع'].push({product:key,pname:p.name,name:x.name||'',size:x.size||''}));
+    (p.pieces||[]).forEach(x=>R['القطع'].push({product:key,pname:p.name,qty:x.qty==null||x.qty===''?1:num(x.qty),name:x.name||'',size:x.size||''}));
     (p.lines||[]).forEach(l0=>{const l=normLine(clean(l0));const v=lineVal(l);const m=getMat(l.mat);
       R['المكونات'].push({product:key,pname:p.name,kind:l.kind==='manual'?'يدوي':'مادة',mgroup:l.kind==='manual'?'':mg(m?.groupId),mat:l.kind==='manual'?(l.name||''):(m?.name||''),price:l.kind==='manual'?num(l.price):'',qtyExpr:String(l.qtyExpr),_qty:r4(v.qty),_unit:r4(v.unit),_total:r4(v.total)})});
   }));
@@ -748,7 +754,7 @@ function parseRows(R){
   const prods=(R['المنتجات']||[]).filter(r=>s(r.name)).map(r=>{const dn=s(r.disc);const dd=(set.discs||S.discs).find(d=>d.name===dn);
     return {id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.prodGroups,r.group),labor:num(r.labor),consumer:num(r.consumer),discId:dd?dd.id:set.defDisc,pieces:[],lines:[]}});
   const findP=k=>{k=s(k);return prods.find(p=>p.code&&p.code===k)||prods.find(p=>p.name===k)};
-  (R['القطع']||[]).forEach(r=>{const p=findP(r.product)||findP(r.pname);if(p&&(s(r.name)||s(r.size)))p.pieces.push({name:s(r.name),size:s(r.size)})});
+  (R['القطع']||[]).forEach(r=>{const p=findP(r.product)||findP(r.pname);if(p&&(s(r.name)||s(r.size)))p.pieces.push({qty:s(r.qty)===''?1:num(r.qty),name:s(r.name),size:s(r.size)})});
   const miss=[];
   (R['المكونات']||[]).forEach(r=>{const p=findP(r.product)||findP(r.pname);if(!p)return;
     const q=s(r.qtyExpr)||s(r._qty)||'1';
@@ -788,16 +794,43 @@ async function replaceAll(data,settings){
 }
 
 /* ---------- نافذة ---------- */
-function openModal(html,wide){const m=$('#modal');m.innerHTML=`<div class="mbox ${wide?'wide':''}">${html}</div>`;m.classList.add('open');document.body.style.overflow='hidden'}
+function openModal(html,wide){const m=$('#modal');m.innerHTML=`<div class="mbox ${wide?'wide':''}"><div class="mform">${html}</div></div>`;m.classList.add('open');m.scrollTop=0;document.body.style.overflow='hidden'}
 function closeModal(){const m=$('#modal');m.classList.remove('open');m.innerHTML='';document.body.style.overflow=''}
-$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!E)closeModal()});
+
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').classList.contains('open')&&!E)closeModal()});
+
+/* ---------- أرقام إنكليزية + الانتقال بالإنتر ---------- */
+document.addEventListener('input',e=>{
+  const el=e.target;if(!el.matches||!el.matches('input.num,input.en,input.expr'))return;
+  let v=enDigits(el.value);
+  if(el.classList.contains('num'))v=v.replace(/,/g,'.').replace(/[^0-9.\-]/g,'');
+  if(v!==el.value){const p=el.selectionStart,d=el.value.length-v.length;el.value=v;try{el.setSelectionRange(p-d,p-d)}catch(_){}}
+},true);
+const FOCUSABLE='input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([disabled]),select:not([disabled])';
+function fieldScope(el){return el.closest('#auth')||el.closest('#modal')||el.closest('main')}
+document.addEventListener('focusin',e=>{
+  const el=e.target;if(!el.matches||!el.matches(FOCUSABLE)||el.id==='q')return;
+  const all=[...fieldScope(el).querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent);
+  el.enterKeyHint=all.indexOf(el)===all.length-1?'done':'next';
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing)return;
+  const el=e.target;if(!el.matches||!el.matches(FOCUSABLE))return;
+  e.preventDefault();
+  if(el.id==='q'){el.blur();return}
+  const sc=fieldScope(el);
+  const all=[...sc.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent);
+  const nx=all[all.indexOf(el)+1];
+  if(nx){nx.focus();if(nx.select&&nx.tagName==='INPUT')try{nx.select()}catch(_){}}
+  else if(sc.id==='auth')doLogin();
+  else el.blur();
+});
 
 /* ---------- الدخول ---------- */
 const authMsg=c=>({'auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة','auth/wrong-password':'كلمة المرور غير صحيحة','auth/user-not-found':'الحساب غير موجود','auth/email-already-in-use':'البريد مستخدم بالفعل','auth/weak-password':'كلمة المرور ضعيفة (6 أحرف على الأقل)','auth/invalid-email':'البريد غير صالح'}[c]||c);
 function doLogin(){$('#a_err').textContent='';firebase.auth().signInWithEmailAndPassword($('#a_email').value.trim(),$('#a_pass').value).catch(e=>$('#a_err').textContent=authMsg(e.code))}
 function doSignup(){$('#a_err').textContent='';firebase.auth().createUserWithEmailAndPassword($('#a_email').value.trim(),$('#a_pass').value).catch(e=>$('#a_err').textContent=authMsg(e.code))}
-$('#a_pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+
 
 /* ---------- تشغيل ---------- */
 buildNav();

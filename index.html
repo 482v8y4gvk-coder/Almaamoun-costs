@@ -198,6 +198,18 @@ html,body{overflow-x:hidden;max-width:100%}
 .tempbar{background:#f5f3ff;border:1px solid #ddd6fe;color:#5b21b6;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
 .cmp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:center}
 .cmp div{background:#f8fafc;border-radius:10px;padding:10px}.cmp small{display:block;color:var(--mut);font-size:12px}
+.chip-t{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);background:#fff;border-radius:20px;padding:7px 12px;cursor:pointer;font-weight:600;font-size:14px;color:var(--txt)}
+.chip-t.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.chip-t small{opacity:.7}
+.chip-x{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 6px 5px 11px;font-size:13px;font-weight:600}
+.chip-x.inc{background:#dcfce7;color:#166534}.chip-x.exc{background:#fee2e2;color:#991b1b}
+.chip-x button{border:none;background:rgba(255,255,255,.7);border-radius:50%;width:22px;height:22px;cursor:pointer}
+.row.st-loss{background:#fef2f2}.row.st-low{background:#fffbeb}
+.ost{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.ost div{background:#f8fafc;border-radius:10px;padding:10px;text-align:center}.ost small{display:block;color:var(--mut);font-size:12px}.ost b{font-size:19px}
+@media(max-width:600px){.ost{grid-template-columns:1fr 1fr}.bnav a span{font-size:10px}}
+.badge.live{background:#dcfce7;color:#166534}.badge.soon{background:#e0e7ff;color:#3730a3}.badge.ended{background:#f1f5f9;color:#64748b}
+input[type=range]{width:100%;accent-color:var(--pri)}
 .boxt{font-weight:800;font-size:15px;margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
 .pc{display:grid;grid-template-columns:70px 1fr 1fr 40px;gap:8px;padding:6px 0}
 .pc.ph2{font-size:13px;color:var(--mut);font-weight:700;padding:4px 0 0}
@@ -277,8 +289,8 @@ const firebaseConfig = {
 /* ==================================================== */
 
 const USE_FB = !!firebaseConfig.apiKey;
-const COLS = ['matGroups','materials','prodGroups','products','suppliers'];
-let D = {matGroups:[],materials:[],prodGroups:[],products:[],suppliers:[]};
+const COLS = ['matGroups','materials','prodGroups','products','suppliers','offers'];
+let D = {matGroups:[],materials:[],prodGroups:[],products:[],suppliers:[],offers:[]};
 let S = {usd:50, cur:'ج.م', dec:2, base:'cost', discs:[{id:'d1',name:'جملة الجملة',pct:20}], defDisc:'d1'};
 const DEF_KEYS={addMat:'F1',addProd:'F2',save:'F12'};
 function normS(){
@@ -414,11 +426,12 @@ const IC={
  dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>',
  mat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
  cost:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h1M12 11h1M16 11h0M8 15h1M12 15h1M8 19h1M12 19h1M16 15v4"/></svg>',
+ offers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M8.5 8.5h.01M15 10l-5 5M10.5 10.5h.01M14.5 14.5h.01"/></svg>',
  quick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7 15h10"/></svg>',
  sup:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M1 4h13v12H1zM14 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg>',
  set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>'
 };
-const NAV=[['dash','الرئيسية'],['sup','أسعار الموردين'],['mat','المواد الأولية'],['cost','التكاليف'],['quick','تكليف مؤقت'],['set','الإعدادات']];
+const NAV=[['dash','الرئيسية'],['sup','أسعار الموردين'],['mat','المواد الأولية'],['cost','التكاليف'],['quick','تكليف مؤقت'],['offers','العروض'],['set','الإعدادات']];
 function buildNav(){
   const h=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${t}</span></a>`).join('');
   $('#nav').innerHTML=h;
@@ -436,6 +449,7 @@ function render(){
   $('#main').innerHTML=(USE_FB?'':'<div class="banner">⚠️ وضع التجربة: البيانات محفوظة على هذا الجهاز فقط. أضف إعدادات Firebase في الملف للمزامنة بين الأجهزة.</div>')+V[view]();
   if(fid==='q'){const el=$('#q');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
   if($('#modal').classList.contains('open')&&typeof E!=='undefined'&&E&&$('#sum'))upd();
+  if($('#modal').classList.contains('open')&&typeof OF!=='undefined'&&OF&&$('#ores'))drawOffer();
   if(readerEl&&!document.body.contains(readerEl)){const n=document.getElementById(scanTarget);if(n){const v=readerEl.value;readerEl=n;n.value=v;n.closest('.sbox').classList.add('reading');n.placeholder='📷 جاهز — امسح الباركود الآن بالقارئ…';n.focus()}else readerEl=null}
 }
 
@@ -988,6 +1002,8 @@ const ACTIONS=[
     if(E&&$('#lines')){addLine();const i=E.lines.length-1;focusLater(E.lines[i].g?`[data-cb=lm${i}]`:`[data-cb=lg${i}]`);return}
     if(busy())return;editMat()}},
   {id:'addProd',name:'إضافة منتج',run(){if(busy())return;editProd()}},
+  {id:'goOffers',name:'فتح العروض',run(){if(busy())return;go('offers')}},
+  {id:'addOffer',name:'إضافة عرض جديد',run(){if(busy())return;go('offers');editOffer()}},
   {id:'goQuick',name:'فتح التكليف المؤقت',run(){if(busy())return;go('quick')}},
   {id:'save',name:'حفظ الشاشة الحالية',run(){
     const b=document.querySelector('#modal.open [data-save]')||(!$('#modal').classList.contains('open')&&document.querySelector('main [data-save]'));
@@ -1418,6 +1434,119 @@ async function replaceAll(data,settings){
   }else{COLS.filter(c=>data[c]).forEach(c=>D[c]=data[c]);S={...S,...settings};normS();saveLocal();changed()}
 }
 
+/* ---------- العروض (للحساب فقط — لا تغيّر المنتجات) ---------- */
+let OF=null;
+const todayStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
+const fmtD=v=>v?v.split('-').reverse().join('/'):'—';
+function offerStatus(o){const t=todayStr();if(o.to&&o.to<t)return ['ended','منتهي'];if(o.from&&o.from>t)return ['soon','قادم'];return ['live','جاري']}
+function offerProducts(o){
+  const ex=new Set(o.exclude||[]),m=new Map();
+  D.products.forEach(p=>{if((o.groups||[]).includes(p.groupId)&&!ex.has(p.id))m.set(p.id,p)});
+  (o.include||[]).forEach(id=>{const p=D.products.find(x=>x.id===id);if(p)m.set(p.id,p)});
+  return [...m.values()];
+}
+function offerCalc(o,p){
+  const c=calc(p);const before=o.base==='whole'?c.whole:c.consumer;const v=num(o.value);
+  let after=o.type==='amount'?before-v:o.type==='price'?v:before*(1-v/100);if(after<0)after=0;
+  const pc=x=>S.base==='sale'?(x>0?(x-c.cost)/x*100:0):(c.cost>0?(x-c.cost)/c.cost*100:0);
+  const g=pgOf(p.groupId),min=g?num(g.minProfit):0;
+  const minPrice=S.base==='sale'?(min>=100?Infinity:c.cost/(1-min/100)):c.cost*(1+min/100);
+  const safe=before>0?Math.max(0,(1-minPrice/before)*100):0,be=before>0?Math.max(0,(1-c.cost/before)*100):0;
+  const st=before<=0?'np':after<c.cost?'loss':pc(after)<min?'low':'ok';
+  return {p,c,g,before,after,pb:before-c.cost,pa:after-c.cost,pcb:pc(before),pca:pc(after),min,safe,be,st,disc:before-after};
+}
+function offerSummary(o){
+  const rows=offerProducts(o).map(p=>offerCalc(o,p));const pr=rows.filter(r=>r.st!=='np');
+  const avg=k=>pr.length?pr.reduce((t,r)=>t+r[k],0)/pr.length:0;
+  return {rows,n:rows.length,np:rows.length-pr.length,avgB:avg('pcb'),avgA:avg('pca'),low:pr.filter(r=>r.st==='low').length,loss:pr.filter(r=>r.st==='loss').length,
+    minSafe:pr.length?Math.min(...pr.map(r=>r.safe)):0};
+}
+const offerDesc=o=>`${o.type==='pct'?fmtP(num(o.value),2)+' خصم':o.type==='amount'?fmt(o.value)+' '+S.cur+' خصم':'سعر ثابت '+fmt(o.value)} من ${o.base==='whole'?'سعر جملة الجملة':'سعر المستهلك'}`;
+const signed=v=>`<bdi dir="ltr">${v>0?'+':''}${fmt(v)}</bdi>`;
+V.offers=()=>{
+  const list=[...D.offers].sort((a,b)=>String(b.from||'').localeCompare(String(a.from||'')));
+  const ended=list.filter(o=>offerStatus(o)[0]==='ended');
+  return `<div class="top"><div><h1>العروض</h1><p>احسب ربحك بعد العرض — العروض هنا للحساب فقط ولا تغيّر أسعار المنتجات</p></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${ended.length?`<button class="btn sm red" onclick="delEnded()">🗑 مسح المنتهية (${ended.length})</button>`:''}<button class="btn sm pri" onclick="editOffer()">+ عرض جديد${kb('addOffer')}</button></div></div>
+  <div class="panel">${list.length?list.map(o=>{const [k,t]=offerStatus(o);const sm=offerSummary(o);return `<div class="row prow" onclick="editOffer('${o.id}')">
+    <div class="rmain"><b>${esc(o.name)} <span class="badge ${k}">${t}</span></b><small>${fmtD(o.from)} ← ${fmtD(o.to)} · ${offerDesc(o)} · ${sm.n} منتج</small>
+     ${sm.loss?`<span class="badge low">${sm.loss} بخسارة</span> `:''}${sm.low?`<span class="badge np">${sm.low} تحت الحد</span>`:''}</div>
+    <div class="pstats"><div><small>الربح قبل</small>${fmtP(sm.avgB)}</div><div class="${sm.loss?'badc':sm.low?'':'okc'}"><small>الربح بعد</small>${fmtP(sm.avgA)}</div></div></div>`}).join('')
+   :'<div class="empty"><b>لا توجد عروض</b>اضغط «+ عرض جديد» واختر المجموعات ونسبة الخصم لترى ربحك بعد العرض</div>'}</div>`;
+};
+function editOffer(id){
+  if(!D.products.length)return toast('أضف منتجات أولاً');
+  const t=todayStr();
+  OF=id?clean(D.offers.find(x=>x.id===id)):{name:'',from:t,to:'',base:'consumer',type:'pct',value:10,groups:[],include:[],exclude:[]};
+  const seg=(key,opts)=>`<div class="seg segf" tabindex="0">${opts.map(([k,l])=>`<button class="${OF[key]===k?'on':''}" onclick="OF.${key}='${k}';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this));drawOffer()">${l}</button>`).join('')}</div>`;
+  openModal(`<div class="mhead"><h3>${id?'تعديل عرض':'عرض جديد'}</h3><button class="btn sm" onclick="closeModal()">✕ إغلاق${kb('close')}</button></div>
+  <div class="tempbar">العرض للحساب فقط — لا يغيّر أسعار المنتجات ولا يظهر خارج صفحة العروض.</div>
+  <div class="grid3"><label>اسم العرض<input id="f_name" value="${esc(OF.name)}" placeholder="مثال: عرض الشتاء" oninput="OF.name=this.value"></label>
+  <label>من تاريخ<input type="date" value="${esc(OF.from)}" oninput="OF.from=this.value"></label>
+  <label>إلى تاريخ<input type="date" value="${esc(OF.to)}" oninput="OF.to=this.value"></label></div>
+  <div class="grid2"><div><div class="note" style="margin:0 0 6px">الخصم على</div>${seg('base',[['consumer','سعر المستهلك'],['whole','سعر جملة الجملة']])}</div>
+  <div><div class="note" style="margin:0 0 6px">نوع الخصم</div>${seg('type',[['pct','نسبة %'],['amount','مبلغ'],['price','سعر ثابت']])}</div></div>
+  <label><span id="ofvl"></span><input id="ofv" class="num" inputmode="decimal" autocomplete="off" value="${esc(OF.value)}" oninput="OF.value=this.value;const r=$('#ofsl');if(r)r.value=num(this.value);drawOffer()"></label>
+  <div id="ofslw" style="margin:-4px 0 12px"><input type="range" id="ofsl" min="0" max="60" step="0.5" value="${num(OF.value)}" oninput="OF.value=this.value;$('#ofv').value=this.value;drawOffer()"><div class="note" style="margin:0;display:flex;justify-content:space-between"><span>0%</span><span>حرّك لتجربة نسب مختلفة</span><span>60%</span></div></div>
+  <div class="lbox"><div class="boxt"><span>المجموعات المشمولة</span></div><div class="chips" id="ofg"></div><div id="ofx"></div></div>
+  <div id="osum"></div><div id="ores"></div>
+  <div class="mact"><button class="btn pri" data-save onclick="saveOffer()">حفظ العرض${kb('save')}</button><button class="btn" onclick="exportOffer()">⬇️ Excel</button><span class="sp"></span>
+  ${id?`<button class="btn red" onclick="delOffer('${id}')">🗑 مسح العرض</button>`:''}</div>`,true);
+  drawScope();
+  if(!id)setTimeout(()=>$('#f_name').focus(),50);
+}
+function togG(id){const g=OF.groups;const i=g.indexOf(id);i<0?g.push(id):g.splice(i,1);drawScope()}
+function drawScope(){
+  const cnt=id=>D.products.filter(p=>p.groupId===id).length;
+  $('#ofg').innerHTML=byName(D.prodGroups).map(g=>`<button class="chip-t ${OF.groups.includes(g.id)?'on':''}" onclick="togG('${g.id}')">${OF.groups.includes(g.id)?'✓ ':''}${esc(g.name)} <small>${cnt(g.id)}</small></button>`).join('')||'<span class="note">لا توجد مجموعات</span>';
+  const inSet=new Set(offerProducts(OF).map(p=>p.id));
+  const pn=id=>{const p=D.products.find(x=>x.id===id);return p?esc((p.code?p.code+' · ':'')+p.name):'محذوف'};
+  const incOpts=byName(D.products.filter(p=>!inSet.has(p.id))).map(p=>({v:p.id,l:p.name,g:p.code||''}));
+  const excOpts=byName(D.products.filter(p=>inSet.has(p.id))).map(p=>({v:p.id,l:p.name,g:p.code||''}));
+  $('#ofx').innerHTML=`<div class="grid2" style="margin-top:12px"><label>إضافة منتج من خارج المجموعات${combo('of_inc',{opts:incOpts,val:'',ph:'اكتب الاسم أو الكود…',onPick:v=>{OF.exclude=OF.exclude.filter(x=>x!==v);if(!(OF.groups.includes(D.products.find(p=>p.id===v)?.groupId)))OF.include.push(v);drawScope()}})}</label>
+   <label>استثناء منتج${combo('of_exc',{opts:excOpts,val:'',ph:'اكتب الاسم أو الكود…',onPick:v=>{exclude(v)}})}</label></div>
+   <div class="chips" style="margin:0">${OF.include.map(id=>`<span class="chip-x inc">+ ${pn(id)}<button onclick="OF.include=OF.include.filter(x=>x!=='${id}');drawScope()">✕</button></span>`).join('')}
+   ${OF.exclude.map(id=>`<span class="chip-x exc">مستثنى: ${pn(id)}<button onclick="OF.exclude=OF.exclude.filter(x=>x!=='${id}');drawScope()">✕</button></span>`).join('')}</div>`;
+  drawOffer();
+}
+function exclude(id){OF.include=OF.include.filter(x=>x!==id);if(!OF.exclude.includes(id))OF.exclude.push(id);drawScope()}
+function drawOffer(){
+  if(!OF||!$('#ores'))return;
+  $('#ofvl').textContent=OF.type==='pct'?'نسبة الخصم %':OF.type==='amount'?`مبلغ الخصم (${S.cur})`:`السعر الثابت للعرض (${S.cur})`;
+  $('#ofslw').style.display=OF.type==='pct'?'':'none';
+  const sm=offerSummary(OF);
+  $('#osum').innerHTML=sm.n?`<div class="ost"><div><small>منتجات في العرض</small><b>${sm.n}</b></div><div><small>متوسط الربح قبل</small><b>${fmtP(sm.avgB)}</b></div>
+    <div><small>متوسط الربح بعد</small><b class="${sm.loss?'badc':sm.low?'':'okc'}">${fmtP(sm.avgA)}</b></div><div><small>تحت الحد / خسارة</small><b class="${sm.low||sm.loss?'badc':'okc'}">${sm.low} / ${sm.loss}</b></div></div>
+    ${OF.type==='pct'&&sm.n-sm.np?`<p class="note" style="margin:-4px 0 10px">أعلى خصم يحافظ على الحد الأدنى للربح لكل المنتجات: <b>${fmtP(sm.minSafe)}</b></p>`:''}`:'';
+  const rows=[...sm.rows].sort((a,b)=>(a.st==='np')-(b.st==='np')||a.pca-a.min-(b.pca-b.min));
+  $('#ores').innerHTML=rows.length?rows.map(r=>`<div class="row prow st-${r.st}" style="cursor:default">
+    <div class="rmain"><b>${r.p.code?`<span class="code">${esc(r.p.code)}</span>`:''}${esc(r.p.name)}</b>
+     <small>${esc(r.g?.name||'')} · التكلفة ${fmt(r.c.cost)}${r.st==='np'?'':` · أقصى خصم آمن ${fmtP(r.safe)} · التعادل عند ${fmtP(r.be)}`}</small>
+     ${r.st==='loss'?' <span class="badge low">خسارة</span>':r.st==='low'?' <span class="badge np">تحت الحد</span>':r.st==='np'?' <span class="badge">بدون سعر</span>':''}</div>
+    <div class="pstats"><div><small>السعر قبل</small>${fmt(r.before)}</div><div><small>بعد العرض</small>${fmt(r.after)}</div>
+     <div><small>الربح قبل</small>${r.st==='np'?'—':fmtP(r.pcb)}</div><div class="${r.st==='loss'||r.st==='low'?'badc':r.st==='ok'?'okc':''}"><small>الربح بعد</small>${r.st==='np'?'—':fmtP(r.pca)}<small>${r.st==='np'?'':signed(r.pa)}</small></div></div>
+    <button class="ico" title="استثناء من العرض" onclick="exclude('${r.p.id}')">✕</button></div>`).join('')
+   :'<div class="empty">اختر مجموعة أو أضف منتجات للعرض</div>';
+}
+function saveOffer(){
+  OF.name=String(OF.name||'').trim();if(!OF.name)return toast('أدخل اسم العرض'),focusLater('#f_name');
+  if(nameTaken(D.offers,OF.name,OF.id))return toast('يوجد عرض بنفس الاسم');
+  if(OF.from&&OF.to&&OF.to<OF.from)return toast('تاريخ النهاية قبل تاريخ البداية');
+  OF.value=num(OF.value);Store.save('offers',OF);OF=null;closeModal();toast('تم حفظ العرض');
+}
+function delOffer(id){if(!confirm('مسح هذا العرض؟ (لا يؤثر على المنتجات)'))return;Store.del('offers',id);OF=null;closeModal();toast('تم مسح العرض')}
+function delEnded(){const e=D.offers.filter(o=>offerStatus(o)[0]==='ended');if(!confirm(`مسح ${e.length} عرض منتهي؟`))return;e.forEach(o=>Store.del('offers',o.id));toast('تم المسح')}
+function exportOffer(){
+  if(!window.XLSX)return toast('مكتبة Excel لم تُحمّل بعد، تأكد من الإنترنت');
+  const sm=offerSummary(OF);
+  const aoa=[['العرض',OF.name||''],['المدة',fmtD(OF.from)+' — '+fmtD(OF.to)],['الخصم',offerDesc(OF)],[],
+    ['الكود','المنتج','المجموعة','التكلفة','السعر قبل','السعر بعد العرض','الربح قبل','الربح بعد','نسبة الربح قبل %','نسبة الربح بعد %','الحد الأدنى %','أقصى خصم آمن %','الحالة']]
+    .concat(sm.rows.map(r=>[r.p.code||'',r.p.name,r.g?.name||'',r4(r.c.cost),r4(r.before),r4(r.after),r4(r.pb),r4(r.pa),r4(r.pcb),r4(r.pca),r.min,r4(r.safe),{ok:'جيد',low:'تحت الحد',loss:'خسارة',np:'بدون سعر'}[r.st]]));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:12},{wch:30},{wch:14}].concat(Array(10).fill({wch:13}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'العرض');wb.Workbook={Views:[{RTL:true}]};
+  XLSX.writeFile(wb,'offer-'+String(OF.name||'offer').replace(/[^\p{L}\p{N}_-]+/gu,'_')+'.xlsx');
+}
+
 /* ---------- النسخ الاحتياطي الكامل ---------- */
 const BAK_KEY='costing_lastbackup';
 function makeBackup(){
@@ -1437,7 +1566,7 @@ function makeBackup(){
   try{localStorage.setItem(BAK_KEY,String(Date.now()))}catch(_){}
   toast('تم إنشاء النسخة الاحتياطية');if(view==='set')render();
 }
-const COL_AR={matGroups:'مجموعات مواد',materials:'مواد أولية',prodGroups:'مجموعات تكاليف',products:'منتجات',suppliers:'موردين'};
+const COL_AR={offers:'عروض',matGroups:'مجموعات مواد',materials:'مواد أولية',prodGroups:'مجموعات تكاليف',products:'منتجات',suppliers:'موردين'};
 async function restoreBackup(inp){
   const f=inp.files[0];inp.value='';if(!f)return;
   try{
@@ -1474,6 +1603,7 @@ function combo(key,{opts,val,onPick,ph,add}){
 }
 function cbShow(el,filter){
   const c=CB[el.dataset.cb];if(!c)return;
+  if(cbOpen&&cbOpen.el!==el)cbClose();
   const f=normAr(filter);
   let items=c.opts.filter(o=>!f||normAr(o.l).includes(f)||normAr(o.g).includes(f));
   if(f)items.sort((a,b)=>normAr(b.l).startsWith(f)-normAr(a.l).startsWith(f));
@@ -1578,7 +1708,7 @@ if(USE_FB){
   fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   firebase.auth().onAuthStateChanged(u=>{
     if(u){uid=u.uid;$('#auth').hidden=true;$('#who').textContent=u.email;ready=false;render();listen()}
-    else{uid=null;unsubs.forEach(f=>f());unsubs=[];D={matGroups:[],materials:[],prodGroups:[],products:[],suppliers:[]};$('#auth').hidden=false;$('#who').textContent=''}
+    else{uid=null;unsubs.forEach(f=>f());unsubs=[];D={matGroups:[],materials:[],prodGroups:[],products:[],suppliers:[],offers:[]};$('#auth').hidden=false;$('#who').textContent=''}
   });
 }else{
   loadLocal();$('#who').textContent='وضع محلي';render();

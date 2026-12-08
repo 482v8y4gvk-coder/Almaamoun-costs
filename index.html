@@ -98,7 +98,7 @@ h1{font-size:25px;margin:0}
 #modal.open{display:block}
 .mbox{background:#fff;border-radius:var(--r);padding:24px;margin:28px;max-width:1320px;min-height:calc(100% - 56px);box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .mbox h3{margin:0 0 18px;font-size:24px}
-.mbox:not(.wide) .mform{max-width:640px}
+.mbox:not(.wide) .mform{max-width:900px}
 @media(max-width:860px){#modal{right:0}.mbox{margin:0;border-radius:0;min-height:100%;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}}
 input.num,input.en,input.expr{direction:ltr;text-align:right}
 label{display:block;font-size:14px;color:var(--mut);margin-bottom:12px;font-weight:500}
@@ -351,6 +351,7 @@ function priceOf(m,seen=new Set()){
   seen.add(m.id);
   if(m.type==='usd')return num(m.usd)*num(S.usd);
   if(m.type==='pct')return priceOf(getMat(m.ref),seen)*num(m.pct)/100;
+  if(m.type==='mix'){const tot=(m.parts||[]).reduce((t,p)=>{const q=evalExpr(p.qtyExpr);return t+(isFinite(q)?priceOf(getMat(p.mat),new Set(seen))*q:0)},0);return tot/(num(m.div)||1)}
   if(m.type==='sup'){const dv=num(m.div)||1;const ml=(m.mul===''||m.mul==null)?1:num(m.mul);return supItemPrice(m.supId,m.itemId)/dv*ml}
   if(m.type==='calc'){const b=priceOf(getMat(m.ref),seen);const dv=num(m.div)||1;const ml=(m.mul===''||m.mul==null)?1:num(m.mul);return b/dv*ml}
   return num(m.price);
@@ -360,7 +361,10 @@ const supOf=id=>D.suppliers.find(x=>x.id===id);
 function supItem(supId,itemId){const sp=supOf(supId);return sp?(sp.items||[]).find(i=>i.id===itemId):null}
 function supItemPrice(supId,itemId){const sp=supOf(supId);const it=supItem(supId,itemId);if(!it)return 0;return num(it.price)*(sp.cur==='usd'?num(S.usd):1)}
 const isRef=m=>m&&(m.type==='pct'||m.type==='calc');
-function makesCycle(id,ref){let cur=ref,n=0;while(cur&&n++<200){if(cur===id)return true;const m=getMat(cur);if(!isRef(m))return false;cur=m.ref}return false}
+const depsOf=m=>!m?[]:m.type==='mix'?(m.parts||[]).map(p=>p.mat).filter(Boolean):isRef(m)&&m.ref?[m.ref]:[];
+/* هل تعتمد أي من deps (مباشرة أو عبر سلسلة) على المادة id؟ */
+function dependsOn(deps,id,seen=new Set()){for(const d of deps){if(d===id)return true;if(seen.has(d))continue;seen.add(d);if(dependsOn(depsOf(getMat(d)),id,seen))return true}return false}
+function makesCycle(id,ref){return dependsOn([ref],id)}
 function lineQty(l){
   if(l.qtyExpr!=null)return evalExpr(l.qtyExpr);
   return l.mode==='pct'?num(l.qty)/100:num(l.qty);
@@ -501,6 +505,7 @@ function delGroup(col,id){
 
 /* ---------- المواد الأولية ---------- */
 function matBadge(m){
+  if(m.type==='mix'){const n=(m.parts||[]).length;return `<span class="badge pct">🧩 من ${n} مواد أولية${(num(m.div)||1)!==1?' ÷ '+num(m.div):''}</span>`}
   if(m.type==='sup'){const sp=supOf(m.supId),it=supItem(m.supId,m.itemId);const f=(num(m.div)||1)!==1||((m.mul===''||m.mul==null)?1:num(m.mul))!==1?` ÷ ${num(m.div)||1} × ${(m.mul===''||m.mul==null)?1:num(m.mul)}`:'';
     return `<span class="badge sup">🚚 من قائمة ${esc(sp?sp.name:'مورد محذوف')}: ${esc(it?it.name:'صنف محذوف')}${f}</span>`}
   if(m.type==='usd')return `<span class="badge usd">$${fmt(m.usd)} × ${fmt(S.usd)}</span>`;
@@ -544,7 +549,7 @@ function editMat(id){
   if(!id)setTimeout(()=>$('#f_name').focus(),50);
 }
 function usageOf(id){
-  return {p:D.products.filter(p=>(p.lines||[]).some(l=>l.mat===id)).length,m:D.materials.filter(m=>isRef(m)&&m.ref===id).length};
+  return {p:D.products.filter(p=>(p.lines||[]).some(l=>l.mat===id)).length,m:D.materials.filter(m=>m.id!==id&&depsOf(m).includes(id)).length};
 }
 function drawMat(){
   const id=M.id;
@@ -554,8 +559,14 @@ function drawMat(){
   <label>اسم المادة<input id="f_name" value="${esc(M.name)}" oninput="M.name=this.value"></label></div>
   <div class="grid2"><label>المجموعة${combo('m_g',{opts:gOpts(D.matGroups),val:M.groupId,onPick:v=>M.groupId=v})}</label>
   <label>الوحدة${combo('m_u',{opts:[...new Set([...S.units,...(M.unit?[M.unit]:[])])].map(u=>({v:u,l:u})),val:M.unit,ph:'اختر أو اكتب وحدة جديدة',onPick:v=>M.unit=v,add:addUnit})}</label></div>
-  <div class="seg segf" tabindex="0" title="الأسهم ← → للاختيار ثم Enter">${[['manual','يدوي'],['sup','من مورد'],['calc','معادلة'],['usd','دولار']].map(([k,t])=>`<button class="${M.type===k?'on':''}" onclick="M.type='${k}';drawMat()">${t}</button>`).join('')}</div>
+  <div class="seg segf" tabindex="0" title="الأسهم ← → للاختيار ثم Enter">${[['manual','يدوي'],['sup','من مورد'],['mix','من مواد'],['calc','معادلة'],['usd','دولار']].map(([k,t])=>`<button class="${M.type===k?'on':''}" onclick="M.type='${k}';drawMat()">${t}</button>`).join('')}</div>
   ${M.type==='manual'?`<label>السعر (${esc(S.cur)})<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.price)}" oninput="M.price=this.value;mPrev()"></label>`:''}
+  ${M.type==='mix'?`<div class="lbox"><div class="boxt"><span>المواد الأولية المكوِّنة</span></div>
+     <div class="line lhead"><span class="g">المجموعة</span><span class="m">المادة</span><span class="q">الكمية (معادلة)</span><span class="t">القيمة</span><span class="d"></span></div>
+     <div id="mparts"></div>
+     <div class="ladd"><button class="btn sm pri" onclick="addPart()">+ مادة${kb('addMat')}</button></div></div>
+     <label>÷ تقسيم المجموع على (كمية الناتج)<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.div)}" placeholder="1" oninput="M.div=this.value;mPrev()"></label>
+     <p class="note">مثال: الخلطة تعطي 10 متر، والمادة تُحسب بالمتر ← اكتب 10. اتركها 1 إذا كانت المكونات لوحدة واحدة.</p>`:''}
   ${M.type==='calc'?`<label>المادة المرجعية${combo('m_r',{opts:mOpts(null,M.id),val:M.ref,ph:'اكتب اسم المادة…',onPick:v=>{M.ref=v;mPrev()}})}</label>
      <div class="grid2"><label>÷ مقسومة على<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.div)}" placeholder="1" oninput="M.div=this.value;mPrev()"></label>
      <label>× مضروبة في<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.mul)}" placeholder="1" oninput="M.mul=this.value;mPrev()"></label></div>`:''}
@@ -569,18 +580,37 @@ function drawMat(){
   <div class="preview"><span id="mform">السعر المحسوب</span><span id="mprev"></span></div>${u}
   <div class="mact"><button class="btn pri" data-save onclick="saveMat()">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
   ${id?`<button class="btn red" onclick="delMat('${id}')">حذف</button>`:''}</div>`);
+  if(M.type==='mix')drawParts();
+  mPrev();
+}
+function addPart(){M.parts=M.parts||[];const lastG=[...M.parts].reverse().find(p=>p.g)?.g;M.parts.push({g:lastG||'',mat:'',qtyExpr:'1'});drawParts();const i=M.parts.length-1;focusLater(M.parts[i].g?`[data-cb=pm${i}]`:`[data-cb=pg${i}]`)}
+function drawParts(){
+  M.parts=M.parts||[];const box=$('#mparts');if(!box)return;
+  box.innerHTML=M.parts.length?M.parts.map((p,i)=>`<div class="line">
+    <div class="g">${combo('pg'+i,{opts:gOpts(D.matGroups),val:p.g,ph:'المجموعة',onPick:v=>{const P=M.parts[i];if(P.g!==v){P.g=v;P.mat='';drawParts()}}})}</div>
+    <div class="m">${combo('pm'+i,{opts:mOpts(p.g||null,M.id).filter(o=>!M.id||!dependsOn(depsOf(getMat(o.v)),M.id)),val:p.mat,ph:'اكتب اسم المادة…',onPick:v=>{const P=M.parts[i];P.mat=v;if(!P.g){P.g=getMat(v)?.groupId||'';drawParts()}else mPrev()}})}</div>
+    <div class="q"><input class="expr" id="pq${i}" value="${esc(p.qtyExpr)}" placeholder="(2.5+1)" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="M.parts[${i}].qtyExpr=this.value;mPrev()"></div>
+    <div class="t" id="pt${i}"></div>
+    <div class="d"><button class="ico" onclick="M.parts.splice(${i},1);drawParts()">✕</button></div></div>`).join('')
+    :'<div class="empty" style="padding:16px">أضف المواد الأولية التي تتكون منها هذه المادة</div>';
   mPrev();
 }
 function mPrev(){
   const el=$('#mprev');if(!el)return;
+  if(M.type==='mix')(M.parts||[]).forEach((p,i)=>{const q=evalExpr(p.qtyExpr),u=matPrice(p.mat),bad=!isFinite(q);const t=$('#pt'+i),qi=$('#pq'+i);if(qi)qi.classList.toggle('bad',bad);
+    if(t)t.innerHTML=bad?'<b class="badc">معادلة خاطئة</b>':`<b>${fmt(u*q)}</b><small>${+q.toFixed(4)} × ${fmt(u)}</small>`});
   el.innerHTML=money(priceOf({...M,id:M.id||'__new'}));
   if(M.type==='sup'&&M.itemId){const sp=supOf(M.supId);$('#mform').textContent=`${fmt(supItemPrice(M.supId,M.itemId))}${sp&&sp.cur==='usd'?' ($)':''} ÷ ${num(M.div)||1} × ${(M.mul===''||M.mul==null)?1:num(M.mul)} =`}
+  else if(M.type==='mix'){const tot=(M.parts||[]).reduce((t,p)=>{const q=evalExpr(p.qtyExpr);return t+(isFinite(q)?matPrice(p.mat)*q:0)},0);$('#mform').textContent=`مجموع المكونات ${fmt(tot)} ÷ ${num(M.div)||1} =`}
   else if(M.type==='calc'&&M.ref)$('#mform').textContent=`${fmt(matPrice(M.ref))} ÷ ${num(M.div)||1} × ${(M.mul===''||M.mul==null)?1:num(M.mul)} =`;
   else $('#mform').textContent='السعر المحسوب';
 }
 function saveMat(){
   if(!M.name.trim())return toast('أدخل اسم المادة');
   if(M.type==='sup'&&(!M.supId||!M.itemId))return toast('اختر المورد والصنف');
+  if(M.type==='mix'){M.parts=(M.parts||[]).filter(p=>p.mat);if(!M.parts.length)return toast('أضف مادة واحدة على الأقل');
+    if(M.parts.some(p=>!isFinite(evalExpr(p.qtyExpr))))return toast('صحّح معادلة الكمية الخاطئة');
+    if(M.id&&dependsOn(M.parts.map(p=>p.mat),M.id))return toast('لا يمكن: إحدى المواد تعتمد على هذه المادة نفسها')}
   if(M.type==='calc'){if(!M.ref)return toast('اختر المادة المرجعية');if(M.id&&makesCycle(M.id,M.ref))return toast('لا يمكن: هذا يسبب حلقة في الحساب')}
   M.name=M.name.trim();M.code=String(M.code||'').trim();
   if(M.code&&D.materials.some(m=>m.id!==M.id&&String(m.code||'').trim().toLowerCase()===M.code.toLowerCase()))return toast('هذا الكود مستخدم لمادة أخرى');
@@ -856,6 +886,7 @@ const busy=()=>{if($('#modal').classList.contains('open')){toast('احفظ أو 
 const focusLater=sel=>setTimeout(()=>{const el=document.querySelector(sel);if(el){el.focus();try{el.select()}catch(_){}}},40);
 const ACTIONS=[
   {id:'addMat',name:'إضافة مادة (وداخل شاشة المنتج: إضافة مكوّن)',run(){
+    if(M&&$('#mparts')){addPart();return}
     if(E&&$('#lines')){addLine();const i=E.lines.length-1;focusLater(E.lines[i].g?`[data-cb=lm${i}]`:`[data-cb=lg${i}]`);return}
     if(busy())return;editMat()}},
   {id:'addProd',name:'إضافة منتج',run(){if(busy())return;editProd()}},
@@ -1155,14 +1186,15 @@ const XS={ // اسم الورقة: [[المفتاح, عنوان العمود]]
   'الإعدادات':[['key','المفتاح'],['value','القيمة']],
   'الخصومات':[['id','id'],['name','الاسم'],['pct','النسبة %']],
   'مجموعات المواد':[['id','id'],['name','الاسم']],
+  'مكونات المواد':[['owner','المادة المركبة'],['ownerId','id المادة المركبة'],['mgroup','مجموعة المكوّن'],['mat','المكوّن'],['matId','id المكوّن'],['qtyExpr','معادلة الكمية'],['_qty','الكمية'],['_unit','سعر الوحدة'],['_total','القيمة']],
   'المواد':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['unit','الوحدة'],['type','النوع'],['price','السعر اليدوي'],['usd','السعر بالدولار'],['ref','المادة المرجعية'],['div','مقسومة على'],['mul','مضروبة في'],['sup','المورد'],['supItem','صنف المورد'],['supId','id المورد'],['itemId','id صنف المورد'],['_price','السعر المحسوب']],
   'مجموعات التكاليف':[['id','id'],['name','الاسم'],['minProfit','الحد الأدنى للربح %']],
   'المنتجات':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['labor','أجور التصنيع %'],['transport','أجور النقل'],['consumer','سعر المستهلك'],['disc','الخصم'],['_cost','التكلفة'],['_whole','سعر جملة الجملة'],['_profit','الربح'],['_pct','نسبة الربح %']],
   'القطع':[['product','كود المنتج'],['pname','اسم المنتج'],['qty','العدد'],['name','القطعة'],['size','المقاس']],
   'المكونات':[['product','كود المنتج'],['pname','اسم المنتج'],['kind','النوع'],['mgroup','مجموعة المادة'],['mat','المادة / البند'],['matId','id المادة'],['price','سعر البند اليدوي'],['qtyExpr','معادلة الكمية'],['_qty','الكمية'],['_unit','سعر الوحدة'],['_total','القيمة']]
 };
-const TYPE_AR={manual:'يدوي',calc:'معادلة',pct:'معادلة',usd:'دولار',sup:'مورد'};
-const AR_TYPE={'يدوي':'manual','معادلة':'calc','دولار':'usd','مورد':'sup',manual:'manual',calc:'calc',usd:'usd',sup:'sup'};
+const TYPE_AR={manual:'يدوي',calc:'معادلة',pct:'معادلة',usd:'دولار',sup:'مورد',mix:'من مواد'};
+const AR_TYPE={'يدوي':'manual','معادلة':'calc','دولار':'usd','مورد':'sup','من مواد':'mix',mix:'mix',manual:'manual',calc:'calc',usd:'usd',sup:'sup'};
 const r4=v=>Math.round(v*10000)/10000;
 function buildRows(){
   const mg=id=>D.matGroups.find(g=>g.id===id)?.name||'';
@@ -1170,11 +1202,14 @@ function buildRows(){
   R['الإعدادات']=[{key:'سعر الدولار',value:num(S.usd)},{key:'العملة',value:S.cur},{key:'الخانات العشرية',value:+S.dec},{key:'أساس الربح',value:S.base==='sale'?'سعر البيع':'التكلفة'},{key:'الخصم الافتراضي',value:discOf({}).name}];
   R['الخصومات']=S.discs.map(d=>({id:d.id,name:d.name,pct:num(d.pct)}));
   R['مجموعات المواد']=byName(D.matGroups).map(g=>({id:g.id,name:g.name}));
+  R['مكونات المواد']=[];
+  byName(D.materials.filter(m=>m.type==='mix')).forEach(m=>(m.parts||[]).forEach(p=>{const pm=getMat(p.mat);const q=evalExpr(p.qtyExpr),u=matPrice(p.mat);
+    R['مكونات المواد'].push({owner:m.name,ownerId:m.id,mgroup:D.matGroups.find(g=>g.id===pm?.groupId)?.name||'',mat:pm?.name||'',matId:p.mat,qtyExpr:String(p.qtyExpr),_qty:isFinite(q)?r4(q):'',_unit:r4(u),_total:isFinite(q)?r4(u*q):''})}));
   R['المواد']=[];
   byName(D.matGroups).forEach(g=>byName(D.materials.filter(m=>m.groupId===g.id)).forEach(m=>{
     const pct=m.type==='pct';
     R['المواد'].push({id:m.id,code:m.code||'',name:m.name,group:g.name,unit:m.unit||'',type:TYPE_AR[m.type]||'يدوي',price:m.type==='manual'?num(m.price):'',usd:m.type==='usd'?num(m.usd):'',
-      ref:isRef(m)?(getMat(m.ref)?.name||''):'',div:(isRef(m)||m.type==='sup')?(pct?100:(num(m.div)||1)):'',mul:(isRef(m)||m.type==='sup')?(pct?num(m.pct):((m.mul===''||m.mul==null)?1:num(m.mul))):'',
+      ref:isRef(m)?(getMat(m.ref)?.name||''):'',div:(isRef(m)||m.type==='sup'||m.type==='mix')?(pct?100:(num(m.div)||1)):'',mul:(isRef(m)||m.type==='sup')?(pct?num(m.pct):((m.mul===''||m.mul==null)?1:num(m.mul))):'',
       sup:m.type==='sup'?(supOf(m.supId)?.name||''):'',supItem:m.type==='sup'?(supItem(m.supId,m.itemId)?.name||''):'',supId:m.type==='sup'?m.supId:'',itemId:m.type==='sup'?m.itemId:'',_price:r4(matPrice(m.id))});
   }));
   R['مجموعات التكاليف']=byName(D.prodGroups).map(g=>({id:g.id,name:g.name,minProfit:num(g.minProfit)}));
@@ -1190,7 +1225,7 @@ function buildRows(){
 }
 const XSCOPE={
   all:{name:'كل البيانات',file:'costs-all',sheets:Object.keys(XS)},
-  mat:{name:'المواد الأولية',file:'materials',sheets:['مجموعات المواد','المواد']},
+  mat:{name:'المواد الأولية',file:'materials',sheets:['مجموعات المواد','المواد','مكونات المواد']},
   cost:{name:'التكاليف',file:'products',sheets:['مجموعات التكاليف','المنتجات','القطع','المكونات']}
 };
 let impScope='all';
@@ -1223,8 +1258,14 @@ function parseRows(R){
   (R['مجموعات التكاليف']||[]).filter(r=>s(r.name)).forEach(r=>out.prodGroups.push({id:s(r.id)||genId(),name:s(r.name),minProfit:num(r.minProfit)}));
   const mrows=(R['المواد']||[]).filter(r=>s(r.name));
   mrows.forEach(r=>{const t=AR_TYPE[s(r.type)]||'manual';
-    out.materials.push({id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.matGroups,r.group),unit:s(r.unit),type:t,price:t==='manual'?num(r.price):'',usd:t==='usd'?num(r.usd):'',_ref:s(r.ref),div:(t==='calc'||t==='sup')?(s(r.div)===''?1:num(r.div)):'',mul:(t==='calc'||t==='sup')?(s(r.mul)===''?1:num(r.mul)):'',ref:'',...(t==='sup'?supLinkFromRow(r):{})})});
+    out.materials.push({id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.matGroups,r.group),unit:s(r.unit),type:t,price:t==='manual'?num(r.price):'',usd:t==='usd'?num(r.usd):'',_ref:s(r.ref),div:(t==='calc'||t==='sup'||t==='mix')?(s(r.div)===''?1:num(r.div)):'',mul:(t==='calc'||t==='sup')?(s(r.mul)===''?1:num(r.mul)):'',ref:'',...(t==='sup'?supLinkFromRow(r):{})})});
   out.materials.forEach(m=>{if(m.type==='calc'){const r=out.materials.find(x=>x.name===m._ref&&x.id!==m.id);m.ref=r?r.id:''}delete m._ref});
+  (R['مكونات المواد']||[]).forEach(r=>{
+    const ow=out.materials.find(m=>m.id===s(r.ownerId))||out.materials.find(m=>m.name===s(r.owner));if(!ow)return;
+    const g=out.matGroups.find(x=>x.name===s(r.mgroup));
+    const pm=out.materials.find(m=>m.id===s(r.matId))||out.materials.find(m=>m.name===s(r.mat)&&(!g||m.groupId===g.id));if(!pm||pm.id===ow.id)return;
+    if(ow.type!=='mix'){ow.type='mix'}ow.parts=ow.parts||[];ow.parts.push({g:pm.groupId,mat:pm.id,qtyExpr:s(r.qtyExpr)||s(r._qty)||'1'});
+  });
   const findMat=(gname,name)=>{const g=out.matGroups.find(x=>x.name===s(gname));return out.materials.find(m=>m.name===s(name)&&(!g||m.groupId===g.id))};
   const prods=(R['المنتجات']||[]).filter(r=>s(r.name)).map(r=>{const dn=s(r.disc);const dd=(set.discs||S.discs).find(d=>d.name===dn);
     return {id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.prodGroups,r.group),labor:num(r.labor),transport:num(r.transport),consumer:num(r.consumer),discId:dd?dd.id:set.defDisc,pieces:[],lines:[]}});

@@ -259,6 +259,7 @@ html,body{overflow-x:hidden;max-width:100%}
 <div style="display:flex;gap:8px;padding:0 14px"><input id="scanman" class="en" inputmode="numeric" placeholder="أو اكتب الرقم يدوياً" style="flex:1;padding:11px 12px;border-radius:10px;border:none;font-size:16px" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();manualScan()}"><button class="btn acc" onclick="manualScan()">تم</button></div>
 <div class="sb"><button class="btn sm" onclick="useReader()">⌨️ استخدام قارئ خارجي بدلاً من الكاميرا</button></div></div>
 <input type="file" id="impFile" accept=".xlsx,.xls" hidden onchange="importData(this)">
+<input type="file" id="bakFile" accept=".json,application/json" hidden onchange="restoreBackup(this)">
 <input type="file" id="supFile" accept=".xlsx,.xls" hidden onchange="importSup(this)">
 
 <script>
@@ -1003,6 +1004,7 @@ const ACTIONS=[
   {id:'goMat',name:'فتح المواد الأولية',run(){if(!busy())go('mat')}},
   {id:'goCost',name:'فتح التكاليف',run(){if(!busy())go('cost')}},
   {id:'goSet',name:'فتح الإعدادات',run(){if(!busy())go('set')}},
+  {id:'backup',name:'أخذ نسخة احتياطية',run(){if(!busy())makeBackup()}},
   {id:'usd',name:'تعديل سعر الدولار',run(){if(!busy())quickUsd()}}
 ];
 function kb(id){const k=S.keys&&S.keys[id];return k?`<kbd>${esc(k)}</kbd>`:''}
@@ -1234,6 +1236,7 @@ V.set=()=>{
     ${S.discs.map(d=>`<div class="drow"><div class="rmain"><b>${esc(d.name)} ${d.id===S.defDisc?'<span class="badge okb">افتراضي</span>':''}</b><small>${used(d.id)} منتج</small></div>
       <div class="rval">${fmtP(num(d.pct),4)}</div><button class="btn sm" onclick="editDisc('${d.id}')">تعديل</button></div>`).join('')}
   </div></div><div>
+  ${backupCard()}
   ${brandCard()}
   ${keysCard()}
   <div class="card setsec"><h3>وحدات القياس</h3>
@@ -1413,6 +1416,52 @@ async function replaceAll(data,settings){
     }
     Store.saveSettings(settings);
   }else{COLS.filter(c=>data[c]).forEach(c=>D[c]=data[c]);S={...S,...settings};normS();saveLocal();changed()}
+}
+
+/* ---------- النسخ الاحتياطي الكامل ---------- */
+const BAK_KEY='costing_lastbackup';
+function makeBackup(){
+  const data={};COLS.forEach(c=>data[c]=clean(D[c]||[]));
+  const b={app:'almaamoun-costs',version:1,created:new Date().toISOString(),user:(USE_FB&&firebase.auth().currentUser?.email)||'local',
+    counts:Object.fromEntries(COLS.map(c=>[c,data[c].length])),settings:clean(S),images:clean(IMG),scratch:loadScratch(),data};
+  const blob=new Blob([JSON.stringify(b)],{type:'application/json'});
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const fname=`backup-costs-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}.json`;
+  const file=new File([blob],fname,{type:'application/json'});
+  if(hasCamera()&&navigator.canShare&&navigator.canShare({files:[file]})){ // آيفون/آيباد: حفظ في الملفات أو iCloud أو إرسال
+    navigator.share({files:[file],title:'نسخة احتياطية — التكاليف'}).catch(()=>{});
+  }else{
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;
+    document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+  }
+  try{localStorage.setItem(BAK_KEY,String(Date.now()))}catch(_){}
+  toast('تم إنشاء النسخة الاحتياطية');if(view==='set')render();
+}
+const COL_AR={matGroups:'مجموعات مواد',materials:'مواد أولية',prodGroups:'مجموعات تكاليف',products:'منتجات',suppliers:'موردين'};
+async function restoreBackup(inp){
+  const f=inp.files[0];inp.value='';if(!f)return;
+  try{
+    const b=JSON.parse(await f.text());
+    if(!b||b.app!=='almaamoun-costs'||!b.data)throw new Error('هذا الملف ليس نسخة احتياطية من البرنامج');
+    const lines=COLS.map(c=>`• ${(b.data[c]||[]).length} ${COL_AR[c]}`).join('\n');
+    if(!confirm(`نسخة احتياطية بتاريخ ${new Date(b.created).toLocaleString('en-GB')}\n${lines}\n\n⚠️ سيتم حذف كل البيانات الحالية واستبدالها بهذه النسخة. متابعة؟`))return;
+    if(!confirm('تأكيد أخير: استرجاع النسخة الاحتياطية الآن؟'))return;
+    toast('جارِ الاسترجاع…');
+    const data={};COLS.forEach(c=>data[c]=Array.isArray(b.data[c])?b.data[c]:[]);
+    await replaceAll(data,b.settings||{});
+    if(b.images){['logo','icon'].forEach(k=>saveImg(k,b.images[k]||null))}
+    if(b.scratch)try{localStorage.setItem(SCR_KEY,JSON.stringify(b.scratch))}catch(_){}
+    toast('تم استرجاع النسخة الاحتياطية بنجاح');
+  }catch(e){err(e)}
+}
+function backupCard(){
+  let last=null;try{last=+localStorage.getItem(BAK_KEY)||null}catch(_){}
+  const days=last?Math.floor((Date.now()-last)/864e5):null;
+  return `<div class="card setsec" style="border:2px solid #bfdbfe"><h3>🛟 النسخ الاحتياطي</h3>
+  <p class="note" style="margin:0 0 12px">نسخة كاملة من كل البيانات: المواد والمنتجات والموردين والأسعار والإعدادات والشعار. احفظ الملف في مكان آمن (iCloud أو Google Drive أو الإيميل).</p>
+  <div class="mact" style="margin:0"><button class="btn pri" onclick="makeBackup()">💾 أخذ نسخة احتياطية${kb('backup')}</button>
+  <button class="btn" onclick="$('#bakFile').click()">♻️ إرجاع من نسخة احتياطية</button></div>
+  <p class="note" style="margin:10px 0 0">${last?`آخر نسخة من هذا الجهاز: ${new Date(last).toLocaleString('en-GB')}${days>=7?' — <b class="badc">مضى أكثر من أسبوع، خذ نسخة جديدة</b>':''}`:'لم تؤخذ نسخة احتياطية من هذا الجهاز بعد.'}</p></div>`;
 }
 
 /* ---------- قائمة اختيار بالبحث (تكتب الاسم ثم Enter) ---------- */

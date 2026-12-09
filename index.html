@@ -371,7 +371,12 @@ function listen(){
 /* ================= الحسابات ================= */
 function getMat(id){if(!MM)MM=new Map(D.materials.map(m=>[m.id,m]));return MM.get(id)}
 /* الهالك: نسبة % أو مبلغ يضاف على سعر المادة (اختياري) */
-const wasteOf=m=>m&&(m.wtype==='pct'||m.wtype==='amt')&&num(m.waste)?{t:m.wtype,v:num(m.waste)}:null;
+const ownWaste=x=>x&&(x.wtype==='pct'||x.wtype==='amt')&&num(x.waste)?{t:x.wtype,v:num(x.waste)}:null;
+function wasteOf(m){
+  if(!m||m.wtype==='none')return null;
+  const w=ownWaste(m);if(w)return {...w,src:'own'};
+  const g=D.matGroups.find(x=>x.id===m.groupId);const gw=ownWaste(g);return gw?{...gw,src:'group'}:null;
+}
 function applyWaste(m,b){const w=wasteOf(m);if(!w)return b;return w.t==='pct'?b*(1+w.v/100):b+w.v}
 function priceOf(m,seen=new Set()){
   if(!m||seen.has(m.id))return 0;
@@ -387,7 +392,8 @@ function basePriceOf(m,seen){
   return num(m.price);
 }
 const matPrice=id=>priceOf(getMat(id));
-const wasteTxt=m=>{const w=wasteOf(m);return w?(w.t==='pct'?'هالك '+fmtP(w.v,4):'هالك '+fmt(w.v)):''};
+const wasteTxt=m=>{const w=wasteOf(m);return w?(w.t==='pct'?'هالك '+fmtP(w.v,4):'هالك '+fmt(w.v))+(w.src==='group'?' (المجموعة)':''):''};
+const gWasteTxt=g=>{const w=ownWaste(g);return w?(w.t==='pct'?fmtP(w.v,4):fmt(w.v)+' '+S.cur):''};
 const supOf=id=>D.suppliers.find(x=>x.id===id);
 function supItem(supId,itemId){const sp=supOf(supId);return sp?(sp.items||[]).find(i=>i.id===itemId):null}
 const hasVal=v=>v!==''&&v!=null;
@@ -519,7 +525,11 @@ function editGroup(col,id){
   const g=id?D[col].find(x=>x.id===id):{name:'',minProfit:''};
   openModal(`<h3>${id?'تعديل':'إضافة'} مجموعة ${isP?'تكاليف':'مواد'}</h3>
    <label>اسم المجموعة<input id="f_name" value="${esc(g.name)}" placeholder="${isP?'مثال: لحافات':'مثال: قماش'}"></label>
-   ${isP?`<label>الحد الأدنى لنسبة الربح %<input id="f_min" class="num" inputmode="decimal" autocomplete="off" value="${esc(g.minProfit)}"></label>`:''}
+   ${isP?`<label>الحد الأدنى لنسبة الربح %<input id="f_min" class="num" inputmode="decimal" autocomplete="off" value="${esc(g.minProfit)}"></label>`
+   :`<div class="lbox" style="padding-top:10px"><div class="grid2" style="align-items:end">
+    <div><div class="note" style="margin:0 0 6px">هالك المجموعة (اختياري)</div><div class="seg segf" tabindex="0" style="margin:0" id="gwseg">${[['','بدون'],['pct','نسبة %'],['amt','مبلغ']].map(([k,t])=>`<button data-k="${k}" class="${(g.wtype||'')===k?'on':''}" onclick="[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this));$('#f_gw').disabled=!this.dataset.k">${t}</button>`).join('')}</div></div>
+    <label style="margin:0">قيمة الهالك<input id="f_gw" class="num" inputmode="decimal" autocomplete="off" value="${esc(g.waste??'')}" placeholder="0" ${g.wtype?'':'disabled'}></label></div>
+    <p class="note" style="margin:8px 0 0">يُطبّق على كل مواد المجموعة. يمكن استثناء أي مادة أو إعطاؤها هالكاً خاصاً من بطاقتها.</p></div>`}
    <div class="mact"><button class="btn pri" data-save onclick="saveGroup('${col}','${id||''}')">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button>
    <span class="sp"></span>${id?`<button class="btn red" onclick="delGroup('${col}','${id}')">حذف</button>`:''}</div>`);
   setTimeout(()=>$('#f_name').focus(),50);
@@ -529,6 +539,7 @@ function saveGroup(col,id){
   const base=id?D[col].find(x=>x.id===id):{};
   const g={...base,name};
   if(col==='prodGroups')g.minProfit=num($('#f_min').value);
+  else{const k=$('#gwseg button.on')?.dataset.k||'';const v=num($('#f_gw').value);if(k&&v){g.wtype=k;g.waste=v}else{g.wtype='';g.waste=''}}
   const o=Store.save(col,g);
   if(col==='matGroups')selMG=o.id;else selPG=o.id;
   closeModal();toast('تم الحفظ');
@@ -559,14 +570,14 @@ V.mat=()=>{
   return `<div class="top"><div><h1>المواد الأولية</h1><p>السعر يدوي، أو من قائمة مورد، أو معادلة من مادة أخرى، أو بالدولار</p></div>${xlBtns('mat')}</div>
   <div class="split">${groupsPanel('matGroups',gs,selMG,id=>D.materials.filter(m=>m.groupId===id).length,'selMG')}
   <div class="panel">
-    <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}</h2>
+    <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}${!ql&&g&&ownWaste(g)?`<small>هالك المجموعة: ${gWasteTxt(g)} — على كل المواد ما عدا المستثناة</small>`:''}</h2>
       ${g&&!ql?`<button class="btn sm" onclick="editGroup('matGroups','${g.id}')">تعديل المجموعة</button>`:''}
       <button class="btn sm pri" onclick="editMat()">+ مادة${kb('addMat')}</button></div>
     ${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: قماش، فايبر، شنط</div>':
       list.length?list.map(m=>`<div class="row" onclick="editMat('${m.id}')">
         <div class="rmain"><b>${m.code?`<span class="code">${esc(m.code)}</span>`:''}${esc(m.name)}</b><small>${ql?esc(gname(m.groupId))+' · ':''}${m.unit?'لكل '+esc(m.unit)+' ':''}</small> ${matBadge(m)}</div>
-        <div class="rval">${money(matPrice(m.id))}${wasteOf(m)?`<small>شامل ${wasteTxt(m)}</small>`:''}</div></div>`).join(''):'<div class="empty">لا توجد مواد</div>'}
+        <div class="rval">${money(matPrice(m.id))}${wasteOf(m)?`<small>شامل ${wasteTxt(m)}</small>`:m.wtype==='none'&&ownWaste(D.matGroups.find(x=>x.id===m.groupId))?'<small>مستثناة من هالك المجموعة</small>':''}</div></div>`).join(''):'<div class="empty">لا توجد مواد</div>'}
   </div></div>`;
 };
 function matOptions(sel,ex,groupId){
@@ -594,7 +605,7 @@ function drawMat(){
   openModal(`<h3>${id?'تعديل':'إضافة'} مادة</h3>
   <div class="grid2"><label>كود / باركود المادة${codeInput('f_mcode',M.code,'M.code=this.value')}</label>
   <label>اسم المادة<input id="f_name" value="${esc(M.name)}" oninput="M.name=this.value"></label></div>
-  <div class="grid2"><label>المجموعة${combo('m_g',{opts:gOpts(D.matGroups),val:M.groupId,onPick:v=>M.groupId=v})}</label>
+  <div class="grid2"><label>المجموعة${combo('m_g',{opts:gOpts(D.matGroups),val:M.groupId,onPick:v=>{M.groupId=v;mPrev()}})}</label>
   <label>الوحدة${combo('m_u',{opts:[...new Set([...S.units,...(M.unit?[M.unit]:[])])].map(u=>({v:u,l:u})),val:M.unit,ph:'اختر أو اكتب وحدة جديدة',onPick:v=>M.unit=v,add:addUnit})}</label></div>
   <div class="seg segf" tabindex="0" title="الأسهم ← → للاختيار ثم Enter">${[['manual','يدوي'],['sup','من مورد'],['mix','من مواد'],['calc','معادلة'],['usd','دولار']].map(([k,t])=>`<button class="${M.type===k?'on':''}" onclick="M.type='${k}';drawMat()">${t}</button>`).join('')}</div>
   ${M.type==='manual'?`<label>السعر (${esc(S.cur)})<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.price)}" oninput="M.price=this.value;mPrev()"></label>`:''}
@@ -615,8 +626,8 @@ function drawMat(){
      :'<p class="note">لا يوجد موردون بعد. أضفهم من صفحة «أسعار الموردين».</p>'}`:''}
   ${M.type==='usd'?`<label>السعر بالدولار $<input class="num" inputmode="decimal" autocomplete="off" value="${esc(M.usd)}" oninput="M.usd=this.value;mPrev()"></label><p class="note">سعر الدولار الحالي: ${fmt(S.usd)} (من الإعدادات)</p>`:''}
   <div class="lbox" style="padding-top:10px"><div class="grid2" style="align-items:end">
-    <div><div class="note" style="margin:0 0 6px">نسبة الهالك (اختياري)</div><div class="seg segf" tabindex="0" style="margin:0">${[['','بدون'],['pct','نسبة %'],['amt','مبلغ']].map(([k,t])=>`<button class="${(M.wtype||'')===k?'on':''}" onclick="M.wtype='${k}';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this));$('#wval').disabled=!M.wtype;mPrev()">${t}</button>`).join('')}</div></div>
-    <label style="margin:0">قيمة الهالك<input id="wval" class="num" inputmode="decimal" autocomplete="off" value="${esc(M.waste??'')}" placeholder="0" ${M.wtype?'':'disabled'} oninput="M.waste=this.value;mPrev()"></label></div>
+    <div><div class="note" style="margin:0 0 6px">الهالك (اختياري)</div><div class="seg segf" tabindex="0" style="margin:0">${[['','حسب المجموعة'],['none','بدون (استثناء)'],['pct','نسبة %'],['amt','مبلغ']].map(([k,t])=>`<button class="${(M.wtype||'')===k?'on':''}" onclick="M.wtype='${k}';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this));$('#wval').disabled=!(M.wtype==='pct'||M.wtype==='amt');mPrev()">${t}</button>`).join('')}</div></div>
+    <label style="margin:0">قيمة الهالك الخاص<input id="wval" class="num" inputmode="decimal" autocomplete="off" value="${esc(M.waste??'')}" placeholder="0" ${M.wtype==='pct'||M.wtype==='amt'?'':'disabled'} oninput="M.waste=this.value;mPrev()"></label></div>
     <div class="note" id="wnote" style="margin:8px 0 0"></div></div>
   <div class="preview"><span id="mform">السعر المحسوب</span><span id="mprev"></span></div>${u}
   <div class="mact"><button class="btn pri" data-save onclick="saveMat()">حفظ${kb('save')}</button><button class="btn" onclick="closeModal()">إلغاء</button><span class="sp"></span>
@@ -646,7 +657,9 @@ function mPrev(){
   else if(M.type==='calc'&&M.ref)$('#mform').textContent=`${fmt(matPrice(M.ref))} ÷ ${num(M.div)||1} × ${(M.mul===''||M.mul==null)?1:num(M.mul)} =`;
   else $('#mform').textContent='السعر المحسوب';
   const wn=$('#wnote');if(wn){const T={...M,id:M.id||'__new'};const b=basePriceOf(T,new Set());const w=wasteOf(T);
-    wn.innerHTML=w?`السعر قبل الهالك <b>${fmt(b)}</b> + ${w.t==='pct'?fmtP(w.v,4)+' = '+fmt(b*w.v/100):'مبلغ '+fmt(w.v)} ← السعر النهائي <b>${fmt(applyWaste(T,b))}</b>`:'بدون هالك'}
+    const gw=ownWaste(D.matGroups.find(x=>x.id===M.groupId));
+    wn.innerHTML=(w?`السعر قبل الهالك <b>${fmt(b)}</b> + ${w.t==='pct'?fmtP(w.v,4)+' = '+fmt(b*w.v/100):'مبلغ '+fmt(w.v)}${w.src==='group'?' (هالك المجموعة)':''} ← السعر النهائي <b>${fmt(applyWaste(T,b))}</b>`
+      :M.wtype==='none'&&gw?'مستثناة من هالك المجموعة':'بدون هالك')+(!M.wtype&&!gw?' — المجموعة ليس لها هالك':'')}
 }
 function saveMat(){
   if(!M.name.trim())return toast('أدخل اسم المادة');
@@ -656,7 +669,7 @@ function saveMat(){
     if(M.id&&dependsOn(M.parts.map(p=>p.mat),M.id))return toast('لا يمكن: إحدى المواد تعتمد على هذه المادة نفسها')}
   if(M.type==='calc'){if(!M.ref)return toast('اختر المادة المرجعية');if(M.id&&makesCycle(M.id,M.ref))return toast('لا يمكن: هذا يسبب حلقة في الحساب')}
   M.name=M.name.trim();M.code=String(M.code||'').trim();
-  if(!M.wtype||!num(M.waste)){M.wtype='';M.waste=''}else M.waste=num(M.waste);
+  if(M.wtype==='pct'||M.wtype==='amt'){if(num(M.waste))M.waste=num(M.waste);else{M.wtype='';M.waste=''}}else{M.waste=''}
   if(nameTaken(D.materials,M.name,M.id))return toast('يوجد مادة أولية بنفس الاسم');
   if(codeTaken(D.materials,M.code,M.id))return toast('هذا الكود مستخدم لمادة أخرى');
   const o=Store.save('materials',M);selMG=o.groupId;closeModal();toast('تم الحفظ');
@@ -1373,7 +1386,7 @@ function delDisc(id){
 const XS={ // اسم الورقة: [[المفتاح, عنوان العمود]]
   'الإعدادات':[['key','المفتاح'],['value','القيمة']],
   'الخصومات':[['id','id'],['name','الاسم'],['pct','النسبة %']],
-  'مجموعات المواد':[['id','id'],['name','الاسم']],
+  'مجموعات المواد':[['id','id'],['name','الاسم'],['wtype','نوع الهالك'],['waste','قيمة الهالك']],
   'مكونات المواد':[['owner','المادة المركبة'],['ownerId','id المادة المركبة'],['mgroup','مجموعة المكوّن'],['mat','المكوّن'],['matId','id المكوّن'],['qtyExpr','معادلة الكمية'],['_qty','الكمية'],['_unit','سعر الوحدة'],['_total','القيمة']],
   'المواد':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['unit','الوحدة'],['type','النوع'],['price','السعر اليدوي'],['usd','السعر بالدولار'],['ref','المادة المرجعية'],['div','مقسومة على'],['mul','مضروبة في'],['sup','المورد'],['supItem','صنف المورد'],['supId','id المورد'],['itemId','id صنف المورد'],['wtype','نوع الهالك'],['waste','قيمة الهالك'],['_price','السعر المحسوب']],
   'مجموعات التكاليف':[['id','id'],['name','الاسم'],['minProfit','الحد الأدنى للربح %']],
@@ -1389,7 +1402,7 @@ function buildRows(){
   const R={};
   R['الإعدادات']=[{key:'سعر الدولار',value:num(S.usd)},{key:'العملة',value:S.cur},{key:'الخانات العشرية',value:+S.dec},{key:'أساس الربح',value:S.base==='sale'?'سعر البيع':'التكلفة'},{key:'الخصم الافتراضي',value:discOf({}).name}];
   R['الخصومات']=S.discs.map(d=>({id:d.id,name:d.name,pct:num(d.pct)}));
-  R['مجموعات المواد']=byName(D.matGroups).map(g=>({id:g.id,name:g.name}));
+  R['مجموعات المواد']=byName(D.matGroups).map(g=>({id:g.id,name:g.name,wtype:ownWaste(g)?(g.wtype==='pct'?'نسبة':'مبلغ'):'',waste:ownWaste(g)?num(g.waste):''}));
   R['مكونات المواد']=[];
   byName(D.materials.filter(m=>m.type==='mix')).forEach(m=>(m.parts||[]).forEach(p=>{const pm=getMat(p.mat);const q=evalExpr(p.qtyExpr),u=matPrice(p.mat);
     R['مكونات المواد'].push({owner:m.name,ownerId:m.id,mgroup:D.matGroups.find(g=>g.id===pm?.groupId)?.name||'',mat:pm?.name||'',matId:p.mat,qtyExpr:String(p.qtyExpr),_qty:isFinite(q)?r4(q):'',_unit:r4(u),_total:isFinite(q)?r4(u*q):''})}));
@@ -1398,7 +1411,7 @@ function buildRows(){
     const pct=m.type==='pct';
     R['المواد'].push({id:m.id,code:m.code||'',name:m.name,group:g.name,unit:m.unit||'',type:TYPE_AR[m.type]||'يدوي',price:m.type==='manual'?num(m.price):'',usd:m.type==='usd'?num(m.usd):'',
       ref:isRef(m)?(getMat(m.ref)?.name||''):'',div:(isRef(m)||m.type==='sup'||m.type==='mix')?(pct?100:(num(m.div)||1)):'',mul:(isRef(m)||m.type==='sup')?(pct?num(m.pct):((m.mul===''||m.mul==null)?1:num(m.mul))):'',
-      sup:m.type==='sup'?(supOf(m.supId)?.name||''):'',supItem:m.type==='sup'?(supItem(m.supId,m.itemId)?.name||''):'',supId:m.type==='sup'?m.supId:'',itemId:m.type==='sup'?m.itemId:'',wtype:wasteOf(m)?(m.wtype==='pct'?'نسبة':'مبلغ'):'',waste:wasteOf(m)?num(m.waste):'',_price:r4(matPrice(m.id))});
+      sup:m.type==='sup'?(supOf(m.supId)?.name||''):'',supItem:m.type==='sup'?(supItem(m.supId,m.itemId)?.name||''):'',supId:m.type==='sup'?m.supId:'',itemId:m.type==='sup'?m.itemId:'',wtype:m.wtype==='none'?'بدون':ownWaste(m)?(m.wtype==='pct'?'نسبة':'مبلغ'):'',waste:ownWaste(m)?num(m.waste):'',_price:r4(matPrice(m.id))});
   }));
   R['مجموعات التكاليف']=byName(D.prodGroups).map(g=>({id:g.id,name:g.name,minProfit:num(g.minProfit)}));
   R['المنتجات']=[];R['القطع']=[];R['المكونات']=[];
@@ -1442,11 +1455,12 @@ function parseRows(R){
   const defName=(R['الإعدادات']||[]).find(r=>s(r.key)==='الخصم الافتراضي');
   const sd=set.discs||S.discs;set.defDisc=(defName&&sd.find(d=>d.name===s(defName.value))?.id)||sd[0]?.id;
   const groupBy=(arr,name)=>{name=s(name);if(!name)return '';let g=arr.find(x=>x.name===name);if(!g){g={id:genId(),name};arr.push(g)}return g.id};
-  (R['مجموعات المواد']||[]).filter(r=>s(r.name)).forEach(r=>out.matGroups.push({id:s(r.id)||genId(),name:s(r.name)}));
+  const WT={'نسبة':'pct','مبلغ':'amt','بدون':'none',pct:'pct',amt:'amt',none:'none'};
+  (R['مجموعات المواد']||[]).filter(r=>s(r.name)).forEach(r=>{const t=WT[s(r.wtype)];out.matGroups.push({id:s(r.id)||genId(),name:s(r.name),wtype:(t==='pct'||t==='amt')&&num(r.waste)?t:'',waste:(t==='pct'||t==='amt')&&num(r.waste)?num(r.waste):''})});
   (R['مجموعات التكاليف']||[]).filter(r=>s(r.name)).forEach(r=>out.prodGroups.push({id:s(r.id)||genId(),name:s(r.name),minProfit:num(r.minProfit)}));
   const mrows=(R['المواد']||[]).filter(r=>s(r.name));
   mrows.forEach(r=>{const t=AR_TYPE[s(r.type)]||'manual';
-    out.materials.push({id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.matGroups,r.group),unit:s(r.unit),type:t,price:t==='manual'?num(r.price):'',usd:t==='usd'?num(r.usd):'',_ref:s(r.ref),div:(t==='calc'||t==='sup'||t==='mix')?(s(r.div)===''?1:num(r.div)):'',mul:(t==='calc'||t==='sup')?(s(r.mul)===''?1:num(r.mul)):'',ref:'',wtype:{'نسبة':'pct','مبلغ':'amt',pct:'pct',amt:'amt'}[s(r.wtype)]||'',waste:s(r.waste)===''?'':num(r.waste),...(t==='sup'?supLinkFromRow(r):{})})});
+    out.materials.push({id:s(r.id)||genId(),code:s(r.code),name:s(r.name),groupId:groupBy(out.matGroups,r.group),unit:s(r.unit),type:t,price:t==='manual'?num(r.price):'',usd:t==='usd'?num(r.usd):'',_ref:s(r.ref),div:(t==='calc'||t==='sup'||t==='mix')?(s(r.div)===''?1:num(r.div)):'',mul:(t==='calc'||t==='sup')?(s(r.mul)===''?1:num(r.mul)):'',ref:'',wtype:{'نسبة':'pct','مبلغ':'amt','بدون':'none',pct:'pct',amt:'amt',none:'none'}[s(r.wtype)]||'',waste:s(r.waste)===''?'':num(r.waste),...(t==='sup'?supLinkFromRow(r):{})})});
   out.materials.forEach(m=>{if(m.type==='calc'){const r=out.materials.find(x=>x.name===m._ref&&x.id!==m.id);m.ref=r?r.id:''}delete m._ref});
   (R['مكونات المواد']||[]).forEach(r=>{
     const ow=out.materials.find(m=>m.id===s(r.ownerId))||out.materials.find(m=>m.name===s(r.owner));if(!ow)return;

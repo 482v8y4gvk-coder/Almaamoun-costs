@@ -123,13 +123,18 @@ label input:focus,label select:focus{border-color:var(--pri2)}
 .lbox{border:1px solid var(--bd);border-radius:12px;padding:6px 12px 12px;margin-bottom:14px}
 .line{display:grid;grid-template-columns:1.1fr 1.6fr 140px 170px 40px;grid-template-areas:"g m q t d";gap:8px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--bd)}
 .line>*{min-width:0}
+.line.ln{grid-template-areas:"g m q t d" "n n n n ."}
+.line.ln .n input{padding:7px 8px;font-size:14px;background:#fafbfc}
+.lhead.ln .n{display:none}
+@media(min-width:1400px){.line.ln{grid-template-columns:1fr 1.3fr 120px 140px 1.1fr 40px;grid-template-areas:"g m q t n d"}.lhead.ln .n{display:block}}
+.line .n{grid-area:n}
 .line .g{grid-area:g}.line .m{grid-area:m}.line .q{grid-area:q}.line .t{grid-area:t}.line .d{grid-area:d}
 .line select,.line input,.pc input{width:100%;padding:9px 8px;border:1px solid var(--bd);border-radius:8px;background:#fff;outline:none;color:var(--txt)}
 .line .q input{direction:ltr;text-align:left;font-family:ui-monospace,Menlo,monospace;font-size:15px}
 .line .q input.bad{border-color:var(--bad);background:#fff5f5}
 .line .t b{display:block}.line .t small{color:var(--mut);font-size:12px;direction:ltr;display:block;text-align:right}
 .lhead{font-size:13px;color:var(--mut);font-weight:700;border-bottom:1px solid var(--bd)}
-@media(max-width:700px){.line{grid-template-columns:1fr 1fr 40px;grid-template-areas:"g m d" "q t t"}.lhead{display:none}}
+@media(max-width:700px){.line{grid-template-columns:1fr 1fr 40px;grid-template-areas:"g m d" "q t t"}.line.ln{grid-template-columns:1fr 1fr 40px;grid-template-areas:"g m d" "q t t" "n n n"}.lhead{display:none}}
 .cb{position:relative}
 input.cbi{padding-left:30px!important;background-image:linear-gradient(45deg,transparent 50%,#64748b 50%),linear-gradient(135deg,#64748b 50%,transparent 50%);background-position:12px 52%,17px 52%;background-size:5px 5px;background-repeat:no-repeat}
 .cbl{display:none;position:absolute;top:100%;right:0;left:0;z-index:70;background:#fff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.16);max-height:270px;overflow:auto;margin-top:4px;color:var(--txt);font-size:15px;min-width:200px}
@@ -182,6 +187,7 @@ html,body{overflow-x:hidden;max-width:100%}
   .ph h2{font-size:18px}
   .row{padding:11px 6px}
   .bnav a span{white-space:nowrap;font-size:11px}
+  .bnav{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}.bnav::-webkit-scrollbar{display:none}.bnav a{flex:1 0 58px}
   .rmain b{white-space:normal}
   .cards .stat .v{font-size:24px}
 }
@@ -215,6 +221,19 @@ input[type=range]{width:100%;accent-color:var(--pri)}
 .pec .pe{width:100%;margin:0;padding:9px 8px}
 .pe-row{flex-wrap:wrap}
 @media(max-width:700px){.pe-row .rmain{flex-basis:100%}.pe3{width:100%;grid-template-columns:1fr 1fr 1fr}}
+.sortsel{padding:6px 10px;border:1px solid var(--bd);border-radius:10px;background:#fff;font-size:14px;font-weight:600;color:var(--txt);max-width:220px}
+.cmpwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bd);border-radius:12px;margin-top:12px}
+table.cmpt{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
+.cmpt th,.cmpt td{padding:9px 10px;border-bottom:1px solid #eef1f5;text-align:center;vertical-align:middle}
+.cmpt th{background:#f8fafc;font-weight:800;position:sticky;top:0}
+.cmpt td:first-child,.cmpt th:first-child{text-align:right;position:sticky;right:0;background:#fff;z-index:1;min-width:150px;box-shadow:-1px 0 0 #eef1f5}
+.cmpt th:first-child{background:#f8fafc}
+.cmpt td small{display:block;color:var(--mut);font-size:12px}
+.cmpt tr.diff td{background:#fffbeb}.cmpt tr.diff td:first-child{background:#fef3c7}
+.cmpt td.miss{color:var(--bad);background:#fef2f2!important;font-weight:700}
+.cmpt td.hi b{color:var(--bad)}.cmpt td.lo b{color:var(--ok)}
+.cmpt tr.sec td{background:#1e3a5f!important;color:#fff;font-weight:800;text-align:right}
+.cmpt tr.tot td{font-weight:800}
 .boxt{font-weight:800;font-size:15px;margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
 .pc{display:grid;grid-template-columns:70px 1fr 1fr 40px;gap:8px;padding:6px 0}
 .pc.ph2{font-size:13px;color:var(--mut);font-weight:700;padding:4px 0 0}
@@ -447,16 +466,17 @@ const IC={
  dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>',
  mat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
  cost:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h1M12 11h1M16 11h0M8 15h1M12 15h1M8 19h1M12 19h1M16 15v4"/></svg>',
+ cmp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M5.5 9h2M5.5 13h2M16.5 9h2M16.5 13h2"/></svg>',
  offers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M8.5 8.5h.01M15 10l-5 5M10.5 10.5h.01M14.5 14.5h.01"/></svg>',
  quick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7 15h10"/></svg>',
  sup:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M1 4h13v12H1zM14 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg>',
  set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>'
 };
-const NAV=[['dash','الرئيسية'],['sup','أسعار الموردين'],['mat','المواد الأولية'],['cost','التكاليف'],['quick','تكليف مؤقت'],['offers','العروض'],['set','الإعدادات']];
+const NAV=[['dash','الرئيسية'],['sup','أسعار الموردين'],['mat','المواد الأولية'],['cost','التكاليف'],['quick','تكليف مؤقت'],['offers','العروض'],['cmp','مقارنة'],['set','الإعدادات']];
 function buildNav(){
   const h=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${t}</span></a>`).join('');
   $('#nav').innerHTML=h;
-  const SH={sup:'الموردين',mat:'المواد',quick:'مؤقت'};
+  const SH={sup:'الموردين',mat:'المواد',quick:'مؤقت',cmp:'مقارنة'};
   $('#bnav').innerHTML=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${SH[k]||t}</span></a>`).join('');
 }
 function go(v){if(v!==view&&typeof supEdit!=='undefined'&&!leaveSupEdit())return;view=v;q='';render();window.scrollTo(0,0)}
@@ -465,6 +485,7 @@ let rq=0;
 function changed(){MM=null;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
 function render(){
   document.querySelectorAll('[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+  const ba=document.querySelector('#bnav a.on');if(ba&&ba.scrollIntoView&&$('#bnav').scrollWidth>$('#bnav').clientWidth)try{ba.scrollIntoView({inline:'nearest',block:'nearest'})}catch(_){}
   if(!ready){$('#main').innerHTML='<div class="loading">جارِ التحميل…</div>';return}
   const ae=document.activeElement,fid=ae&&ae.id,pos=ae&&ae.selectionStart;
   $('#main').innerHTML=(USE_FB?'':'<div class="banner">⚠️ وضع التجربة: البيانات محفوظة على هذا الجهاز فقط. أضف إعدادات Firebase في الملف للمزامنة بين الأجهزة.</div>')+V[view]();
@@ -565,14 +586,14 @@ V.mat=()=>{
   if(!gs.find(g=>g.id===selMG))selMG=gs[0]?.id||null;
   const g=gs.find(x=>x.id===selMG);
   const ql=q.trim().toLowerCase();
-  const list=byName(ql?D.materials.filter(m=>String(m.name).toLowerCase().includes(ql)||String(m.code||'').toLowerCase().includes(ql)):D.materials.filter(m=>m.groupId===selMG));
+  const list=sortList('mat',ql?D.materials.filter(m=>String(m.name).toLowerCase().includes(ql)||String(m.code||'').toLowerCase().includes(ql)):D.materials.filter(m=>m.groupId===selMG),m=>matPrice(m.id));
   const gname=id=>D.matGroups.find(x=>x.id===id)?.name||'';
   return `<div class="top"><div><h1>المواد الأولية</h1><p>السعر يدوي، أو من قائمة مورد، أو معادلة من مادة أخرى، أو بالدولار</p></div>${xlBtns('mat')}</div>
   <div class="split">${groupsPanel('matGroups',gs,selMG,id=>D.materials.filter(m=>m.groupId===id).length,'selMG')}
   <div class="panel">
     <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}${!ql&&g&&ownWaste(g)?`<small>هالك المجموعة: ${gWasteTxt(g)} — على كل المواد ما عدا المستثناة</small>`:''}</h2>
       ${g&&!ql?`<button class="btn sm" onclick="editGroup('matGroups','${g.id}')">تعديل المجموعة</button>`:''}
-      <button class="btn sm pri" onclick="editMat()">+ مادة${kb('addMat')}</button></div>
+      ${sortSel('mat')}<button class="btn sm pri" onclick="editMat()">+ مادة${kb('addMat')}</button></div>
     ${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: قماش، فايبر، شنط</div>':
       list.length?list.map(m=>`<div class="row" onclick="editMat('${m.id}')">
@@ -688,13 +709,13 @@ V.cost=()=>{
   if(!gs.find(g=>g.id===selPG))selPG=gs[0]?.id||null;
   const g=gs.find(x=>x.id===selPG);
   const ql=q.trim().toLowerCase();
-  const list=byName(ql?D.products.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):D.products.filter(p=>p.groupId===selPG));
+  const list=sortList('prod',ql?D.products.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):D.products.filter(p=>p.groupId===selPG),prodSortVal);
   return `<div class="top"><div><h1>التكاليف</h1><p>تكلفة كل منتج وسعره وربحه</p></div>${xlBtns('cost')}</div>
   <div class="split">${groupsPanel('prodGroups',gs,selPG,id=>D.products.filter(p=>p.groupId===id).length,'selPG')}
   <div class="panel">
     <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}${g&&!ql?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
       ${g&&!ql?`<button class="btn sm" onclick="editGroup('prodGroups','${g.id}')">تعديل المجموعة</button>`:''}
-      <button class="btn sm pri" onclick="editProd()">+ منتج${kb('addProd')}</button></div>
+      ${sortSel('prod')}<button class="btn sm pri" onclick="editProd()">+ منتج${kb('addProd')}</button></div>
     ${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: لحافات، ملايات</div>':
       list.length?list.map(p=>{const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=+pieceCount(p).toFixed(2);return `<div class="row prow" onclick="editProd('${p.id}')">
@@ -727,12 +748,12 @@ function editProd(id,temp){
     <div class="lbox"><div class="boxt"><span>القطع والقياسات <small id="pcnt" style="color:var(--mut);font-weight:500"></small></span><button class="btn sm" onclick="E.pieces.push({qty:1,name:'',size:''});drawPieces()">+ قطعة${kb('addPiece')}</button></div>
     <div id="pieces"></div></div>
     <div class="lbox"><div class="boxt"><span>مكونات التكلفة</span></div>
-    <div class="line lhead"><span class="g">المجموعة</span><span class="m">المادة</span><span class="q">الكمية (معادلة)</span><span class="t">القيمة</span><span class="d"></span></div>
+    <div class="line ln lhead"><span class="g">المجموعة</span><span class="m">المادة</span><span class="q">الكمية (معادلة)</span><span class="t">القيمة</span><span class="n">البيان</span><span class="d"></span></div>
     <div id="lines"></div>
     <p class="note" style="margin:8px 0 0">الكمية تقبل عملية حسابية مثل <bdo dir="ltr">(2.5+2.5+1)</bdo> أو <bdo dir="ltr">2.2*2.4</bdo>، وتُضرب في سعر المادة.</p>
     <div class="ladd"><button class="btn sm pri" onclick="addLine()">+ مادة من المواد الأولية${kb('addMat')}</button><button class="btn sm" onclick="addLine(1)">+ بند يدوي${kb('addManual')}</button></div></div>
     <div class="grid4">
-      <label>أجور التصنيع %<input class="num" inputmode="decimal" autocomplete="off" value="${esc(E.labor)}" oninput="E.labor=this.value;upd()"></label>
+      <label>أجور التصنيع %<input id="f_labor" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.labor)}" oninput="E.labor=this.value;upd()"></label>
       <label>أجور النقل (${esc(S.cur)})<input class="num" inputmode="decimal" autocomplete="off" value="${esc(E.transport)}" oninput="E.transport=this.value;upd()"></label>
       <label>سعر المستهلك<input id="f_cons" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.consumer)}" oninput="E.consumer=this.value;upd()"></label>
       <label>خصم جملة الجملة${combo('p_d',{opts:S.discs.map(d=>({v:d.id,l:d.name,sub:fmtP(num(d.pct),4)})),val:E.discId,onPick:v=>{E.discId=v;upd()}})}</label>
@@ -763,10 +784,11 @@ function addLine(manual){
   const lastG=[...E.lines].reverse().find(l=>l.kind!=='manual')?.g;
   E.lines.push(manual?{kind:'manual',name:'',price:'',qtyExpr:'1'}:{kind:'mat',g:lastG||byName(D.matGroups)[0]?.id||'',mat:'',qtyExpr:'1'});
   drawLines();
+  const i=E.lines.length-1;focusNow(manual?`#lines .line:last-child .g input`:`[data-cb=lg${i}]`);
 }
 function drawLines(){
   const gopts=sel=>`<option value="">— المجموعة —</option>`+byName(D.matGroups).map(g=>`<option value="${g.id}" ${g.id===sel?'selected':''}>${esc(g.name)}</option>`).join('');
-  $('#lines').innerHTML=E.lines.length?E.lines.map((l,i)=>`<div class="line">
+  $('#lines').innerHTML=E.lines.length?E.lines.map((l,i)=>`<div class="line ln">
     ${l.kind==='manual'
       ?`<div class="g"><input placeholder="اسم البند" value="${esc(l.name)}" oninput="E.lines[${i}].name=this.value"></div>
         <div class="m"><input placeholder="السعر" class="num" inputmode="decimal" autocomplete="off" value="${esc(l.price)}" oninput="E.lines[${i}].price=this.value;upd()"></div>`
@@ -774,6 +796,7 @@ function drawLines(){
         <div class="m">${combo('lm'+i,{opts:mOpts(l.g||null),val:l.mat,ph:'اكتب اسم المادة…',onPick:v=>{const L=E.lines[i];L.mat=v;if(!L.g){L.g=getMat(v)?.groupId||'';drawLines()}else upd()}})}</div>`}
     <div class="q"><input class="expr" id="lq${i}" value="${esc(l.qtyExpr)}" placeholder="(2.5+2.5+1)" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="E.lines[${i}].qtyExpr=this.value;upd()"></div>
     <div class="t" id="lt${i}"></div>
+    <div class="n"><input class="lnote" data-i="${i}" value="${esc(l.note||'')}" placeholder="البيان (اختياري)" autocomplete="off" oninput="E.lines[${i}].note=this.value"></div>
     <div class="d"><button class="ico" onclick="E.lines.splice(${i},1);drawLines()">✕</button></div></div>`).join('')
     :'<div class="empty" style="padding:18px">أضف المواد التي يتكون منها المنتج</div>';
   upd();
@@ -874,6 +897,26 @@ V.quick=()=>{
   ${card}`;
 };
 
+/* ---------- الترتيب ---------- */
+const SORTS={
+  prod:[['name','بالاسم'],['code','بالكود'],['cost_a','التكلفة: الأرخص أولاً'],['cost_d','التكلفة: الأغلى أولاً'],['cons_a','سعر المستهلك: الأرخص أولاً'],['cons_d','سعر المستهلك: الأغلى أولاً'],['profit_a','الربح: الأقل أولاً'],['profit_d','الربح: الأعلى أولاً']],
+  mat:[['name','بالاسم'],['code','بالكود'],['price_a','السعر: الأرخص أولاً'],['price_d','السعر: الأغلى أولاً']],
+  item:[['name','بالاسم'],['code','بالكود'],['price_a','السعر: الأرخص أولاً'],['price_d','السعر: الأغلى أولاً']]
+};
+const SORT_KEY='costing_sort_v1';let SORT={};try{SORT=JSON.parse(localStorage.getItem(SORT_KEY))||{}}catch(_){}
+function setSort(kind,v){SORT[kind]=v;try{localStorage.setItem(SORT_KEY,JSON.stringify(SORT))}catch(_){}render()}
+const sortSel=kind=>`<select class="sortsel" title="الترتيب" onchange="setSort('${kind}',this.value)">${SORTS[kind].map(([k,t])=>`<option value="${k}" ${(SORT[kind]||'name')===k?'selected':''}>↕ ${t}</option>`).join('')}</select>`;
+function sortList(kind,list,priceFn){
+  const k=SORT[kind]||'name';const nm=(a,b)=>String(a.name).localeCompare(String(b.name),'ar');
+  const arr=[...list];
+  if(k==='name')return arr.sort(nm);
+  if(k==='code')return arr.sort((a,b)=>String(a.code||'\uffff').localeCompare(String(b.code||'\uffff'),'en',{numeric:true})||nm(a,b));
+  const [f,dir]=k.split('_');const sg=dir==='d'?-1:1;
+  const val=new Map(arr.map(x=>[x.id,priceFn(x,f)]));
+  return arr.sort((a,b)=>(val.get(a.id)-val.get(b.id))*sg||nm(a,b));
+}
+const prodSortVal=(p,f)=>{const c=calc(p);return f==='cost'?c.cost:f==='cons'?c.consumer:c.consumer>0?c.pct:-1e9};
+
 /* ---------- منع التكرار ---------- */
 const nameTaken=(list,name,exceptId)=>{const n=normAr(name);return !!n&&list.some(x=>x.id!==exceptId&&normAr(x.name)===n)};
 const codeTaken=(list,code,exceptId)=>{const c=String(code||'').trim().toLowerCase();return !!c&&list.some(x=>x.id!==exceptId&&String(x.code||'').trim().toLowerCase()===c)};
@@ -944,7 +987,7 @@ V.sup=()=>{
   if(!ss.find(x=>x.id===selSup))selSup=ss[0]?.id||null;
   const sp=ss.find(x=>x.id===selSup);
   const ql=normAr(q);
-  const items=sp?[...(sp.items||[])].filter(i=>!ql||normAr(i.name).includes(ql)||normAr(i.code).includes(ql)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')):[];
+  const items=sp?sortList('item',(sp.items||[]).filter(i=>!ql||normAr(i.name).includes(ql)||normAr(i.code).includes(ql)),i=>netOf(sp,i)):[];
   return `<div class="top"><div><h1>أسعار الموردين</h1><p>اربط سعر المادة الأولية بصنف من قائمة المورد، وحدّث الأسعار من Excel</p></div></div>
   <div class="split"><div class="groups"><div class="gh"><span>الموردون</span><button class="btn sm pri" onclick="editSup()">+ مورد${kb('addSup')}</button></div>
     <div class="glist">${ss.length?ss.map(x=>`<button class="gi ${x.id===selSup?'on':''}" onclick="selectSup('${x.id}')"><span>${esc(x.name)}</span><span class="c">${(x.items||[]).length}</span></button>`).join(''):'<div class="note" style="margin:6px">لا يوجد موردون</div>'}</div></div>
@@ -957,7 +1000,7 @@ V.sup=()=>{
       <button class="btn sm" onclick="editSup('${sp.id}')">تعديل المورد</button>
       <button class="btn sm" onclick="exportSup()">⬇️ تصدير Excel</button>
       <button class="btn sm" onclick="$('#supFile').click()">⬆️ رفع أسعار جديدة</button>
-      <button class="btn sm pri" onclick="editItem()">+ صنف${kb('addSupItem')}</button>`}</div>
+      ${sortSel('item')}<button class="btn sm pri" onclick="editItem()">+ صنف${kb('addSupItem')}</button>`}</div>
     ${supEdit?`<div class="banner" style="background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a">عدّل أي خانة: السعر قبل الخصم أو نسبة الخصم أو السعر بعد الخصم — والباقي يُحسب تلقائياً. Enter ينقلك لنفس الخانة في الصنف التالي، وفي النهاية اضغط «حفظ الأسعار».</div>
     <div class="grid2" style="align-items:end;margin-bottom:8px"><label style="margin:0">خصم عام على كل القائمة % <small>(للأصناف بدون خصم خاص)</small><input id="pegd" class="num" inputmode="decimal" autocomplete="off" value="${esc(supEdit.gdisc)}" placeholder="0" oninput="peGeneral(this)"></label>
     <div style="display:flex;gap:6px;align-items:flex-end"><label style="margin:0;flex:1">خصم خاص للأصناف الظاهرة %<input id="pebulk" class="num" inputmode="decimal" autocomplete="off" placeholder="ابحث أولاً ثم طبّق"></label><button class="btn" onclick="peApplyVisible()">تطبيق</button></div></div>`:''}
@@ -1079,13 +1122,15 @@ async function importSup(inp){
 
 /* ---------- اختصارات الكيبورد ---------- */
 const busy=()=>{if($('#modal').classList.contains('open')){toast('احفظ أو أغلق الشاشة المفتوحة أولاً');return true}return false};
+const focusNow=sel=>{const el=document.querySelector(sel);if(el){el.focus();try{el.select()}catch(_){}}};
 const focusLater=sel=>setTimeout(()=>{const el=document.querySelector(sel);if(el){el.focus();try{el.select()}catch(_){}}},40);
 const ACTIONS=[
   {id:'addMat',name:'إضافة مادة (وداخل شاشة المنتج: إضافة مكوّن)',run(){
     if(M&&$('#mparts')){addPart();return}
-    if(E&&$('#lines')){addLine();const i=E.lines.length-1;focusLater(E.lines[i].g?`[data-cb=lm${i}]`:`[data-cb=lg${i}]`);return}
+    if(E&&$('#lines')){addLine();return}
     if(busy())return;editMat()}},
   {id:'addProd',name:'إضافة منتج',run(){if(busy())return;editProd()}},
+  {id:'goCmp',name:'فتح مقارنة المنتجات',run(){if(busy())return;go('cmp')}},
   {id:'goOffers',name:'فتح العروض',run(){if(busy())return;go('offers')}},
   {id:'addOffer',name:'إضافة عرض جديد',run(){if(busy())return;go('offers');editOffer()}},
   {id:'goQuick',name:'فتح التكليف المؤقت',run(){if(busy())return;go('quick')}},
@@ -1392,7 +1437,7 @@ const XS={ // اسم الورقة: [[المفتاح, عنوان العمود]]
   'مجموعات التكاليف':[['id','id'],['name','الاسم'],['minProfit','الحد الأدنى للربح %']],
   'المنتجات':[['id','id'],['code','الكود'],['name','الاسم'],['group','المجموعة'],['labor','أجور التصنيع %'],['transport','أجور النقل'],['consumer','سعر المستهلك'],['disc','الخصم'],['_cost','التكلفة'],['_whole','سعر جملة الجملة'],['_profit','الربح'],['_pct','نسبة الربح %']],
   'القطع':[['product','كود المنتج'],['pname','اسم المنتج'],['qty','العدد'],['name','القطعة'],['size','المقاس']],
-  'المكونات':[['product','كود المنتج'],['pname','اسم المنتج'],['kind','النوع'],['mgroup','مجموعة المادة'],['mat','المادة / البند'],['matId','id المادة'],['price','سعر البند اليدوي'],['qtyExpr','معادلة الكمية'],['_qty','الكمية'],['_unit','سعر الوحدة'],['_total','القيمة']]
+  'المكونات':[['product','كود المنتج'],['pname','اسم المنتج'],['kind','النوع'],['mgroup','مجموعة المادة'],['mat','المادة / البند'],['matId','id المادة'],['price','سعر البند اليدوي'],['qtyExpr','معادلة الكمية'],['_qty','الكمية'],['_unit','سعر الوحدة'],['_total','القيمة'],['note','البيان']]
 };
 const TYPE_AR={manual:'يدوي',calc:'معادلة',pct:'معادلة',usd:'دولار',sup:'مورد',mix:'من مواد'};
 const AR_TYPE={'يدوي':'manual','معادلة':'calc','دولار':'usd','مورد':'sup','من مواد':'mix',mix:'mix',manual:'manual',calc:'calc',usd:'usd',sup:'sup'};
@@ -1420,7 +1465,7 @@ function buildRows(){
     R['المنتجات'].push({id:p.id,code:p.code||'',name:p.name,group:g.name,labor:num(p.labor),transport:num(p.transport),consumer:num(p.consumer),disc:discOf(p).name,_cost:r4(c.cost),_whole:r4(c.whole),_profit:r4(c.profit),_pct:c.consumer>0?r4(c.pct):''});
     (p.pieces||[]).forEach(x=>R['القطع'].push({product:key,pname:p.name,qty:x.qty==null||x.qty===''?1:num(x.qty),name:x.name||'',size:x.size||''}));
     (p.lines||[]).forEach(l0=>{const l=normLine(clean(l0));const v=lineVal(l);const m=getMat(l.mat);
-      R['المكونات'].push({product:key,pname:p.name,kind:l.kind==='manual'?'يدوي':'مادة',mgroup:l.kind==='manual'?'':mg(m?.groupId),mat:l.kind==='manual'?(l.name||''):(m?.name||''),matId:l.kind==='manual'?'':(l.mat||''),price:l.kind==='manual'?num(l.price):'',qtyExpr:String(l.qtyExpr),_qty:r4(v.qty),_unit:r4(v.unit),_total:r4(v.total)})});
+      R['المكونات'].push({product:key,pname:p.name,kind:l.kind==='manual'?'يدوي':'مادة',mgroup:l.kind==='manual'?'':mg(m?.groupId),mat:l.kind==='manual'?(l.name||''):(m?.name||''),matId:l.kind==='manual'?'':(l.mat||''),price:l.kind==='manual'?num(l.price):'',qtyExpr:String(l.qtyExpr),_qty:r4(v.qty),_unit:r4(v.unit),_total:r4(v.total),note:l.note||''})});
   }));
   return R;
 }
@@ -1476,8 +1521,8 @@ function parseRows(R){
   const miss=[];
   (R['المكونات']||[]).forEach(r=>{const p=findP(r.product)||findP(r.pname);if(!p)return;
     const q=s(r.qtyExpr)||s(r._qty)||'1';
-    if(s(r.kind)==='يدوي')p.lines.push({kind:'manual',name:s(r.mat),price:num(r.price),qtyExpr:q});
-    else{const m=out.materials.find(x=>x.id===s(r.matId))||findMat(r.mgroup,r.mat);if(m)p.lines.push({kind:'mat',g:m.groupId,mat:m.id,qtyExpr:q});else miss.push(s(r.mat))}});
+    if(s(r.kind)==='يدوي')p.lines.push({kind:'manual',name:s(r.mat),price:num(r.price),qtyExpr:q,note:s(r.note)});
+    else{const m=out.materials.find(x=>x.id===s(r.matId))||findMat(r.mgroup,r.mat);if(m)p.lines.push({kind:'mat',g:m.groupId,mat:m.id,qtyExpr:q,note:s(r.note)});else miss.push(s(r.mat))}});
   out.products=prods;
   set.units=[...new Set([...(S.units||[]),...out.materials.map(m=>m.unit).filter(Boolean)])];
   return {data:out,settings:set,miss};
@@ -1518,6 +1563,54 @@ async function replaceAll(data,settings){
     Store.saveSettings(settings);
   }else{COLS.filter(c=>data[c]).forEach(c=>D[c]=data[c]);S={...S,...settings};normS();saveLocal();changed()}
 }
+
+/* ---------- مقارنة المنتجات ---------- */
+const CMP_KEY='costing_cmp_v1';let CMP={ids:[],only:false};try{CMP={...CMP,...JSON.parse(localStorage.getItem(CMP_KEY))}}catch(_){}
+function cmpSave(){try{localStorage.setItem(CMP_KEY,JSON.stringify(CMP))}catch(_){}render()}
+function cmpAdd(id){if(!CMP.ids.includes(id))CMP.ids.push(id);cmpSave();focusLater('[data-cb=cmp_add]')}
+function cmpDel(id){CMP.ids=CMP.ids.filter(x=>x!==id);cmpSave()}
+function cmpRows(prods){
+  const rows=new Map();
+  prods.forEach((p,k)=>(p.lines||[]).forEach(l0=>{const l=normLine(clean(l0));const v=lineVal(l);
+    const key=l.kind==='manual'?'m:'+normAr(l.name):'x:'+l.mat;
+    if(!rows.has(key)){const m=l.kind==='manual'?null:getMat(l.mat);rows.set(key,{key,name:l.kind==='manual'?(l.name||'بند يدوي'):(m?m.name:'مادة محذوفة'),grp:l.kind==='manual'?'بند يدوي':(D.matGroups.find(g=>g.id===m?.groupId)?.name||''),unit:m?.unit||'',cells:prods.map(()=>null)})}
+    const r=rows.get(key);const c=r.cells[k]||{qty:0,val:0,unit:v.unit,notes:[]};c.qty+=v.qty;c.val+=v.total;c.unit=v.unit;if(l.note)c.notes.push(l.note);r.cells[k]=c}));
+  return [...rows.values()].map(r=>{const vals=r.cells.map(c=>c?r4(c.val):null);const qs=r.cells.map(c=>c?r4(c.qty):null);
+    r.diff=r.cells.some(c=>!c)||new Set(vals).size>1||new Set(qs).size>1;r.maxV=Math.max(...vals.filter(x=>x!=null));r.minV=Math.min(...vals.filter(x=>x!=null));return r})
+   .sort((a,b)=>b.diff-a.diff||String(a.grp).localeCompare(String(b.grp),'ar')||String(a.name).localeCompare(String(b.name),'ar'));
+}
+V.cmp=()=>{
+  CMP.ids=CMP.ids.filter(id=>D.products.some(p=>p.id===id));
+  const prods=CMP.ids.map(id=>D.products.find(p=>p.id===id));
+  const opts=sortList('prod',D.products.filter(p=>!CMP.ids.includes(p.id)),prodSortVal).map(p=>({v:p.id,l:p.name,g:p.code||'',sub:fmt(calc(p).cost)}));
+  let body='';
+  if(prods.length>=2){
+    const two=prods.length===2;const rows=cmpRows(prods);const shown=CMP.only?rows.filter(r=>r.diff):rows;
+    const cs=prods.map(p=>calc(p));
+    const head=`<tr><th>المادة / البند</th>${prods.map(p=>`<th>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</th>`).join('')}${two?'<th>الفرق</th>':''}</tr>`;
+    const cell=(c,r)=>!c?'<td class="miss">غير موجود</td>':`<td class="${r.diff&&prods.length>1&&r.maxV!==r.minV?(r4(c.val)===r.maxV?'hi':r4(c.val)===r.minV?'lo':''):''}"><b>${fmt(c.val)}</b><small><bdi dir="ltr">${+c.qty.toFixed(4)} × ${fmt(c.unit)}</bdi>${c.notes.length?' · '+esc(c.notes.join('، ')):''}</small></td>`;
+    const mrows=shown.map(r=>`<tr class="${r.diff?'diff':''}"><td><b>${esc(r.name)}</b><small>${esc(r.grp)}${r.unit?' · '+esc(r.unit):''}</small></td>${r.cells.map(c=>cell(c,r)).join('')}${two?`<td>${signed((r.cells[1]?.val||0)-(r.cells[0]?.val||0))}</td>`:''}</tr>`).join('');
+    const srow=(label,f,fmtF=fmt,always)=>{const v=cs.map((c,k)=>f(c,prods[k]));const d=new Set(v.map(x=>typeof x==='number'?r4(x):x)).size>1;
+      if(CMP.only&&!d&&!always)return '';return `<tr class="tot ${d?'diff':''}"><td>${label}</td>${v.map(x=>`<td>${fmtF(x)}</td>`).join('')}${two?`<td>${typeof v[0]==='number'?signed(v[1]-v[0]):''}</td>`:''}</tr>`};
+    const pcs=p=>(p.pieces||[]).map(x=>`${x.qty??1} ${x.name}${x.size?' '+x.size:''}`).join('، ')||'—';
+    body=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">
+      <label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--txt);font-weight:700"><input type="checkbox" style="width:auto;margin:0" ${CMP.only?'checked':''} onchange="CMP.only=this.checked;cmpSave()"> إظهار الاختلافات فقط</label>
+      <span class="note" style="margin:0">${rows.filter(r=>r.diff).length} اختلاف من ${rows.length} مادة · الأصفر = مختلف · الأحمر = غير موجود</span></div>
+    <div class="cmpwrap"><table class="cmpt"><thead>${head}</thead><tbody>
+      <tr class="sec"><td colspan="${prods.length+1+(two?1:0)}">المكونات</td></tr>${mrows||`<tr><td colspan="${prods.length+1+(two?1:0)}" class="note">لا توجد اختلافات في المكونات</td></tr>`}
+      <tr class="sec"><td colspan="${prods.length+1+(two?1:0)}">الملخص</td></tr>
+      ${srow('مجموع المواد',c=>c.mat)}${srow('أجور التصنيع',c=>c.labor)}${srow('أجور النقل',c=>c.transport)}${srow('إجمالي التكلفة',c=>c.cost,fmt,true)}
+      ${srow('سعر المستهلك',c=>c.consumer)}${srow('سعر جملة الجملة',c=>c.whole)}${srow('الربح',c=>c.profit)}${srow('نسبة الربح',c=>c.consumer>0?c.pct:0,v=>fmtP(v),true)}
+      ${srow('المجموعة',(c,p)=>pgOf(p.groupId)?.name||'—',esc)}${srow('القطع',(c,p)=>pcs(p),esc)}
+    </tbody></table></div>`;
+  }
+  return `<div class="top"><div><h1>مقارنة المنتجات</h1><p>اختر منتجين أو أكثر لترى الاختلاف في كل مادة وفي التكلفة والربح</p></div></div>
+  <div class="card"><div class="grid2" style="align-items:end"><label style="margin:0">إضافة منتج للمقارنة${combo('cmp_add',{opts,val:'',ph:'اكتب اسم المنتج أو كوده أو امسح الباركود…',onPick:v=>cmpAdd(v)})}</label>
+    <div>${prods.length?`<button class="btn" onclick="CMP.ids=[];cmpSave()">مسح الاختيار</button>`:''}</div></div>
+    <div class="chips" style="margin:12px 0 0">${prods.map((p,k)=>`<span class="chip-x inc">${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}<button onclick="cmpDel('${p.id}')">✕</button></span>`).join('')||'<span class="note">لم يتم اختيار منتجات بعد</span>'}</div>
+    ${prods.length===1?'<p class="note" style="margin:10px 0 0">أضف منتجاً آخر على الأقل للمقارنة</p>':''}
+    ${body}</div>`;
+};
 
 /* ---------- العروض (للحساب فقط — لا تغيّر المنتجات) ---------- */
 let OF=null;
@@ -1764,6 +1857,13 @@ document.addEventListener('keydown',e=>{
   if(!el.matches||!el.matches(FOCUSABLE))return;
   e.preventDefault();
   if(el.id==='q'){const v=el.value.trim();if(v&&openByCode(v))return;el.blur();return}
+  if(el.classList.contains('lnote')&&E){ // بعد البيان: السطر التالي (المجموعة)، أو سطر جديد، أو الخروج إذا كان السطر فارغاً
+    const i=+el.dataset.i;
+    if(i<E.lines.length-1){focusNow(E.lines[i+1].kind==='manual'?`#lines .line:nth-child(${i+2}) .g input`:`[data-cb=lg${i+1}]`);return}
+    const L=E.lines[i];const filled=L.kind==='manual'?(String(L.name||'').trim()||num(L.price)):L.mat;
+    if(filled){addLine();return}
+    E.lines.splice(i,1);drawLines();focusNow('#f_labor');return;
+  }
   if(el.classList.contains('pe')&&el.dataset.col){const l=[...document.querySelectorAll(`main input.pe[data-col="${el.dataset.col}"]`)];const nx=l[l.indexOf(el)+1];if(nx){nx.focus();nx.select()}else el.blur();return}
   const sc=fieldScope(el);
   let all=[...sc.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent);

@@ -123,18 +123,24 @@ label input:focus,label select:focus{border-color:var(--pri2)}
 .lbox{border:1px solid var(--bd);border-radius:12px;padding:6px 12px 12px;margin-bottom:14px}
 .line{display:grid;grid-template-columns:1.1fr 1.6fr 140px 170px 40px;grid-template-areas:"g m q t d";gap:8px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--bd)}
 .line>*{min-width:0}
-.line.ln{grid-template-areas:"g m q t d" "n n n n ."}
+.line.ln{grid-template-columns:26px 1.3fr 1.6fr 120px 150px 40px;grid-template-areas:"h g m q t d" ". n n n n ."}
 .line.ln .n input{padding:7px 8px;font-size:14px;background:#fafbfc}
 .lhead.ln .n{display:none}
-@media(min-width:1400px){.line.ln{grid-template-columns:1fr 1.3fr 120px 140px 1.1fr 40px;grid-template-areas:"g m q t n d"}.lhead.ln .n{display:block}}
+@media(min-width:1400px){.line.ln{grid-template-columns:30px 1fr 1.3fr 120px 140px 1.1fr 40px;grid-template-areas:"h g m q t n d"}.lhead.ln .n{display:block}}
 .line .n{grid-area:n}
+.line .dh{grid-area:h;align-self:stretch;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:#94a3b8;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:18px;letter-spacing:-3px}
+.line .dh:hover{background:#f1f5f9;color:var(--pri)}
+.line.dragging{opacity:.45;background:#eef2ff}
+.line.dropb{box-shadow:inset 0 3px 0 var(--pri2)}
+#lines.dropend .line:last-child{box-shadow:inset 0 -3px 0 var(--pri2)}
+body.dragmode,body.dragmode *{cursor:grabbing!important}
 .line .g{grid-area:g}.line .m{grid-area:m}.line .q{grid-area:q}.line .t{grid-area:t}.line .d{grid-area:d}
 .line select,.line input,.pc input{width:100%;padding:9px 8px;border:1px solid var(--bd);border-radius:8px;background:#fff;outline:none;color:var(--txt)}
 .line .q input{direction:ltr;text-align:left;font-family:ui-monospace,Menlo,monospace;font-size:15px}
 .line .q input.bad{border-color:var(--bad);background:#fff5f5}
 .line .t b{display:block}.line .t small{color:var(--mut);font-size:12px;direction:ltr;display:block;text-align:right}
 .lhead{font-size:13px;color:var(--mut);font-weight:700;border-bottom:1px solid var(--bd)}
-@media(max-width:700px){.line{grid-template-columns:1fr 1fr 40px;grid-template-areas:"g m d" "q t t"}.line.ln{grid-template-columns:1fr 1fr 40px;grid-template-areas:"g m d" "q t t" "n n n"}.lhead{display:none}}
+@media(max-width:700px){.line{grid-template-columns:1fr 1fr 40px;grid-template-areas:"g m d" "q t t"}.line.ln{grid-template-columns:30px 1fr 1fr 40px;grid-template-areas:"h g m d" "h q t t" "h n n n"}.lhead{display:none}}
 .cb{position:relative}
 input.cbi{padding-left:30px!important;background-image:linear-gradient(45deg,transparent 50%,#64748b 50%),linear-gradient(135deg,#64748b 50%,transparent 50%);background-position:12px 52%,17px 52%;background-size:5px 5px;background-repeat:no-repeat}
 .cbl{display:none;position:absolute;top:100%;right:0;left:0;z-index:70;background:#fff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.16);max-height:270px;overflow:auto;margin-top:4px;color:var(--txt);font-size:15px;min-width:200px}
@@ -748,9 +754,9 @@ function editProd(id,temp){
     <div class="lbox"><div class="boxt"><span>القطع والقياسات <small id="pcnt" style="color:var(--mut);font-weight:500"></small></span><button class="btn sm" onclick="E.pieces.push({qty:1,name:'',size:''});drawPieces()">+ قطعة${kb('addPiece')}</button></div>
     <div id="pieces"></div></div>
     <div class="lbox"><div class="boxt"><span>مكونات التكلفة</span></div>
-    <div class="line ln lhead"><span class="g">المجموعة</span><span class="m">المادة</span><span class="q">الكمية (معادلة)</span><span class="t">القيمة</span><span class="n">البيان</span><span class="d"></span></div>
+    <div class="line ln lhead"><span class="dh" style="cursor:default"></span><span class="g">المجموعة</span><span class="m">المادة</span><span class="q">الكمية (معادلة)</span><span class="t">القيمة</span><span class="n">البيان</span><span class="d"></span></div>
     <div id="lines"></div>
-    <p class="note" style="margin:8px 0 0">الكمية تقبل عملية حسابية مثل <bdo dir="ltr">(2.5+2.5+1)</bdo> أو <bdo dir="ltr">2.2*2.4</bdo>، وتُضرب في سعر المادة.</p>
+    <p class="note" style="margin:8px 0 0">اسحب ⋮⋮ لإعادة ترتيب المكونات (أو Alt + ↑ / ↓). الكمية تقبل عملية حسابية مثل <bdo dir="ltr">(2.5+2.5+1)</bdo> أو <bdo dir="ltr">2.2*2.4</bdo>، وتُضرب في سعر المادة.</p>
     <div class="ladd"><button class="btn sm pri" onclick="addLine()">+ مادة من المواد الأولية${kb('addMat')}</button><button class="btn sm" onclick="addLine(1)">+ بند يدوي${kb('addManual')}</button></div></div>
     <div class="grid4">
       <label>أجور التصنيع %<input id="f_labor" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.labor)}" oninput="E.labor=this.value;upd()"></label>
@@ -789,6 +795,7 @@ function addLine(manual){
 function drawLines(){
   const gopts=sel=>`<option value="">— المجموعة —</option>`+byName(D.matGroups).map(g=>`<option value="${g.id}" ${g.id===sel?'selected':''}>${esc(g.name)}</option>`).join('');
   $('#lines').innerHTML=E.lines.length?E.lines.map((l,i)=>`<div class="line ln">
+    <div class="dh" title="اسحب لإعادة الترتيب">⋮⋮</div>
     ${l.kind==='manual'
       ?`<div class="g"><input placeholder="اسم البند" value="${esc(l.name)}" oninput="E.lines[${i}].name=this.value"></div>
         <div class="m"><input placeholder="السعر" class="num" inputmode="decimal" autocomplete="off" value="${esc(l.price)}" oninput="E.lines[${i}].price=this.value;upd()"></div>`
@@ -843,6 +850,38 @@ function dupProd(){
 }
 function delProd(id){if(!confirm('حذف المنتج؟'))return;Store.del('products',id);E=null;closeModal();toast('تم الحذف')}
 function closeProd(){if(E&&E._temp)saveScratch();const t=E&&E._temp;E=null;closeModal();if(t&&view==='quick')render()}
+/* ---------- إعادة ترتيب المكونات ---------- */
+let drag=null;
+function moveLine(from,to){if(to<0||to>=E.lines.length||from===to)return false;const [x]=E.lines.splice(from,1);E.lines.splice(to,0,x);drawLines();return true}
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest&&e.target.closest('#lines .dh');if(!h||!E)return;
+  e.preventDefault();const line=h.closest('.line');const lines=[...$('#lines').querySelectorAll('.line')];
+  drag={from:lines.indexOf(line),to:null,line};line.classList.add('dragging');document.body.classList.add('dragmode');
+  try{h.setPointerCapture(e.pointerId)}catch(_){}
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag)return;e.preventDefault();
+  const box=$('#lines');if(!box)return;const lines=[...box.querySelectorAll('.line')];
+  let to=lines.length;for(let i=0;i<lines.length;i++){const r=lines[i].getBoundingClientRect();if(e.clientY<r.top+r.height/2){to=i;break}}
+  drag.to=to;lines.forEach((l,i)=>l.classList.toggle('dropb',i===to));box.classList.toggle('dropend',to===lines.length);
+  const m=$('#modal');if(e.clientY<90)m.scrollTop-=14;else if(e.clientY>innerHeight-90)m.scrollTop+=14;
+},{passive:false});
+function endDrag(){
+  if(!drag)return;const {from,to}=drag;drag=null;document.body.classList.remove('dragmode');
+  const box=$('#lines');if(box){box.classList.remove('dropend');box.querySelectorAll('.line').forEach(l=>l.classList.remove('dropb','dragging'))}
+  if(to==null)return;let t=to>from?to-1:to;moveLine(from,t);
+}
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+document.addEventListener('keydown',e=>{ // Alt + ↑/↓ داخل أي خانة في السطر
+  if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown')||!E)return;
+  const line=e.target.closest&&e.target.closest('#lines .line');if(!line)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const lines=[...$('#lines').querySelectorAll('.line')];const i=lines.indexOf(line);const j=i+(e.key==='ArrowUp'?-1:1);
+  const col=['g','m','q','n'].find(c=>e.target.closest('.'+c))||'q';
+  if(cbOpen)cbClose();
+  if(moveLine(i,j))focusNow(`#lines .line:nth-child(${j+1}) .${col} input`);
+},true);
+
 /* ---------- التكليف المؤقت ---------- */
 const SCR_KEY='costing_scratch_v1';
 function loadScratch(){try{return JSON.parse(localStorage.getItem(SCR_KEY))}catch(_){return null}}

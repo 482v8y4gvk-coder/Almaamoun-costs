@@ -240,6 +240,13 @@ table.cmpt{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
 .cmpt td.hi b{color:var(--bad)}.cmpt td.lo b{color:var(--ok)}
 .cmpt tr.sec td{background:#1e3a5f!important;color:#fff;font-weight:800;text-align:right}
 .cmpt tr.tot td{font-weight:800}
+.prtools{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.prtools label{margin:0;min-width:150px;flex:1}
+.prtools .btn{flex:none}
+.pr4{display:grid;grid-template-columns:120px 170px 120px 110px;gap:6px;align-items:end}
+.pr4 select{width:100%;padding:9px 6px;border:1px solid var(--bd);border-radius:10px;background:#fff;font-size:14px;margin:0}
+.prof{text-align:center;padding-bottom:4px}.prof b{display:block;font-size:16px}.prof small{color:var(--mut);font-size:12px}
+@media(max-width:700px){.pr4{width:100%;grid-template-columns:1fr 1fr}.prtools label{min-width:120px}}
 .boxt{font-weight:800;font-size:15px;margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
 .pc{display:grid;grid-template-columns:70px 1fr 1fr 40px;gap:8px;padding:6px 0}
 .pc.ph2{font-size:13px;color:var(--mut);font-weight:700;padding:4px 0 0}
@@ -485,7 +492,7 @@ function buildNav(){
   const SH={sup:'الموردين',mat:'المواد',quick:'مؤقت',cmp:'مقارنة'};
   $('#bnav').innerHTML=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${SH[k]||t}</span></a>`).join('');
 }
-function go(v){if(v!==view&&typeof supEdit!=='undefined'&&!leaveSupEdit())return;view=v;q='';render();window.scrollTo(0,0)}
+function go(v){if(v!==view&&typeof supEdit!=='undefined'&&!leaveSupEdit())return;if(v!==view&&typeof prEdit!=='undefined'&&!leaveProdPrices())return;view=v;q='';render();window.scrollTo(0,0)}
 
 let rq=0;
 function changed(){MM=null;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
@@ -545,7 +552,7 @@ function quickUsd(){
 /* ---------- المجموعات (مشترك) ---------- */
 function groupsPanel(col,gs,sel,countFn,selFn){
   return `<div class="groups"><div class="gh"><span>المجموعات</span><button class="btn sm pri" onclick="editGroup('${col}')">+ مجموعة</button></div>
-  <div class="glist">${gs.length?gs.map(g=>`<button class="gi ${g.id===sel&&!q?'on':''}" onclick="${selFn}='${g.id}';q='';render()"><span>${esc(g.name)}</span><span class="c">${countFn(g.id)}</span></button>`).join(''):'<div class="note" style="margin:6px">لا توجد مجموعات</div>'}</div></div>`;
+  <div class="glist">${gs.length?gs.map(g=>`<button class="gi ${g.id===sel&&!q?'on':''}" onclick="if(${selFn}==='${g.id}'&&!q)return;${selFn}='${g.id}';q='';render()"><span>${esc(g.name)}</span><span class="c">${countFn(g.id)}</span></button>`).join(''):'<div class="note" style="margin:6px">لا توجد مجموعات</div>'}</div></div>`;
 }
 function editGroup(col,id){
   const isP=col==='prodGroups';
@@ -721,10 +728,23 @@ V.cost=()=>{
   <div class="panel">
     <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}${g&&!ql?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
       ${g&&!ql?`<button class="btn sm" onclick="editGroup('prodGroups','${g.id}')">تعديل المجموعة</button>`:''}
-      ${sortSel('prod')}<button class="btn sm pri" onclick="editProd()">+ منتج${kb('addProd')}</button></div>
+      ${prEdit?`<span class="note" style="margin:0">تم تعديل <b id="prcount">${prChanged()}</b> منتج</span>
+      <button class="btn sm" onclick="cancelProdPrices()">إلغاء</button>
+      <button class="btn sm pri" data-save onclick="saveProdPrices()">💾 حفظ الأسعار${kb('save')}</button>`
+      :`${list.length?`<button class="btn sm acc" onclick="startProdPrices()">✏️ تغيير الأسعار</button>`:''}${sortSel('prod')}<button class="btn sm pri" onclick="editProd()">+ منتج${kb('addProd')}</button>`}</div>
+    ${prEdit?`<div class="banner" style="background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a">عدّل سعر المستهلك أو سعر جملة الجملة أو الخصم — والباقي والربح يُحسب فوراً. Enter ينقلك لنفس الخانة في المنتج التالي، وفي النهاية اضغط «حفظ الأسعار».</div>
+    <div class="lbox" style="padding-top:10px"><div class="boxt" style="margin-top:0"><span>أدوات للمنتجات الظاهرة <small style="color:var(--mut);font-weight:500">(استخدم البحث أو المجموعة لتحديدها)</small></span></div>
+     <div class="prtools">
+      <label>رفع / خفض سعر المستهلك %<input id="pr_pct" class="num" inputmode="decimal" autocomplete="off" placeholder="مثال: 10 أو -5"></label>
+      <label>التقريب<select id="pr_round"><option value="0">بدون تقريب</option><option value="1">لأقرب 1</option><option value="5">لأقرب 5</option><option value="10">لأقرب 10</option><option value="50">لأقرب 50</option></select></label>
+      <button class="btn" onclick="prRaise()">تطبيق النسبة</button>
+      <label>خصم جملة الجملة<select id="pr_disc"><option value="">— اختر —</option>${S.discs.map(d=>`<option value="${d.id}">${esc(d.name)} — ${fmtP(num(d.pct),4)}</option>`).join('')}</select></label>
+      <button class="btn" onclick="prDisc()">تطبيق الخصم</button>
+      <button class="btn" onclick="prFixLow()">رفع المنتجات تحت الحد إلى الحد الأدنى</button>
+     </div></div>`:''}
     ${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: لحافات، ملايات</div>':
-      list.length?list.map(p=>{const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=+pieceCount(p).toFixed(2);return `<div class="row prow" onclick="editProd('${p.id}')">
+      list.length?list.map(p=>{if(prEdit)return prRow(p,ql);const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=+pieceCount(p).toFixed(2);return `<div class="row prow" onclick="editProd('${p.id}')">
         <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b>
         <small>${ql?esc(pg?.name||'')+' · ':''}${pcs?pcs+' قطعة: '+piecesText(p):'بدون قياسات'} · ${esc(discOf(p).name)}</small>
         ${s==='low'?' <span class="badge low">أقل من الحد</span>':s==='np'?' <span class="badge np">بدون سعر</span>':''}</div>
@@ -955,6 +975,62 @@ function sortList(kind,list,priceFn){
   return arr.sort((a,b)=>(val.get(a.id)-val.get(b.id))*sg||nm(a,b));
 }
 const prodSortVal=(p,f)=>{const c=calc(p);return f==='cost'?c.cost:f==='cons'?c.consumer:c.consumer>0?c.pct:-1e9};
+
+/* ---------- تغيير أسعار المنتجات بسرعة ---------- */
+let prEdit=null;
+const prVal=p=>prEdit.vals[p.id]||{consumer:String(p.consumer??''),discId:discOf(p).id||S.defDisc};
+function prChangedOne(p){const v=prEdit.vals[p.id];if(!v)return false;return num(v.consumer)!==num(p.consumer)||v.discId!==(discOf(p).id||S.defDisc)}
+const prChanged=()=>prEdit?D.products.filter(prChangedOne).length:0;
+function prCalc(p){const v=prVal(p);return calc({...p,consumer:v.consumer,discId:v.discId})}
+function startProdPrices(){prEdit={vals:{}};render();focusLater('main input.pe[data-col=cons]')}
+function leaveProdPrices(){if(!prEdit)return true;if(prChanged()&&!confirm('توجد أسعار منتجات معدّلة لم تُحفظ. تجاهلها؟'))return false;prEdit=null;return true}
+function cancelProdPrices(){if(leaveProdPrices())render()}
+function prRow(p,ql){
+  const v=prVal(p),c=prCalc(p),pg=pgOf(p.groupId);const st=status({...p,consumer:v.consumer,discId:v.discId},c);
+  return `<div class="row pe-row ${prChangedOne(p)?'chg':''}" data-pid="${p.id}" style="cursor:default">
+    <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b><small>${ql?esc(pg?.name||'')+' · ':''}التكلفة ${fmt(c.cost)} · الحالي ${fmt(p.consumer)} · الحد الأدنى ${fmtP(num(pg?.minProfit))}</small></div>
+    <div class="pr4">
+      <label class="pec"><small>سعر المستهلك</small><input class="num pe" data-col="cons" inputmode="decimal" autocomplete="off" value="${esc(v.consumer)}" onfocus="this.select()" oninput="prSet(this,'${p.id}','cons')"></label>
+      <label class="pec"><small>خصم جملة الجملة</small><select onchange="prSet(this,'${p.id}','disc')">${S.discs.map(d=>`<option value="${d.id}" ${d.id===v.discId?'selected':''}>${esc(d.name)} ${fmtP(num(d.pct),4)}</option>`).join('')}</select></label>
+      <label class="pec"><small>سعر جملة الجملة</small><input class="num pe" data-col="whole" inputmode="decimal" autocomplete="off" value="${fmtPlain(c.whole)}" onfocus="this.select()" oninput="prSet(this,'${p.id}','whole')"></label>
+      <div class="prof ${st==='low'?'badc':st==='ok'?'okc':''}"><small>الربح</small><b>${st==='np'?'—':fmtP(c.pct)}</b><small>${st==='np'?'':signed(c.profit)}</small></div>
+    </div></div>`;
+}
+function prRefresh(id,src){
+  const p=D.products.find(x=>x.id===id);const row=document.querySelector(`main .pe-row[data-pid="${id}"]`);if(!p||!row)return;
+  const v=prVal(p),c=prCalc(p);const st=status({...p,consumer:v.consumer,discId:v.discId},c);
+  const w=row.querySelector('[data-col=whole]');if(w&&w!==src)w.value=fmtPlain(c.whole);
+  const cs=row.querySelector('[data-col=cons]');if(cs&&cs!==src)cs.value=v.consumer;
+  const pf=row.querySelector('.prof');pf.className='prof '+(st==='low'?'badc':st==='ok'?'okc':'');
+  pf.innerHTML=`<small>الربح</small><b>${st==='np'?'—':fmtP(c.pct)}</b><small>${st==='np'?'':signed(c.profit)}</small>`;
+  row.classList.toggle('chg',prChangedOne(p));const n=$('#prcount');if(n)n.textContent=prChanged();
+}
+function prSet(el,id,col){
+  const p=D.products.find(x=>x.id===id);const v=prEdit.vals[id]=prVal(p);
+  if(col==='cons')v.consumer=el.value;
+  else if(col==='disc')v.discId=el.value;
+  else{const d=num((S.discs.find(x=>x.id===v.discId)||{}).pct);v.consumer=d<100?fmtPlain(num(el.value)/(1-d/100)):el.value}
+  prRefresh(id,el);
+}
+const prVisible=()=>[...document.querySelectorAll('main .pe-row[data-pid]')].map(r=>D.products.find(p=>p.id===r.dataset.pid)).filter(Boolean);
+const prRound=(v,r)=>r?Math.round(v/r)*r:Math.round(v*100)/100;
+function prRaise(){
+  const pc=num($('#pr_pct').value),r=+$('#pr_round').value;const ps=prVisible();if(!pc&&!r)return toast('اكتب النسبة أو اختر التقريب');
+  if(!confirm(`تعديل سعر المستهلك ${pc?(pc>0?'+':'')+pc+'%':''}${r?' مع التقريب لأقرب '+r:''} لـ ${ps.length} منتج ظاهر؟`))return;
+  ps.forEach(p=>{const v=prEdit.vals[p.id]=prVal(p);const base=num(v.consumer);if(base>0)v.consumer=fmtPlain(prRound(base*(1+pc/100),r))});render();
+}
+function prDisc(){const d=$('#pr_disc').value;if(!d)return toast('اختر الخصم');const ps=prVisible();if(!confirm(`تطبيق الخصم على ${ps.length} منتج ظاهر؟`))return;ps.forEach(p=>{const v=prEdit.vals[p.id]=prVal(p);v.discId=d});render()}
+function prFixLow(){
+  const r=+$('#pr_round').value;const ps=prVisible().filter(p=>{const v=prVal(p);const c=prCalc(p);return c.cost>0&&(num(v.consumer)<=0||c.pct<num(pgOf(p.groupId)?.minProfit))});
+  if(!ps.length)return toast('لا توجد منتجات ظاهرة تحت الحد الأدنى');
+  if(!confirm(`رفع سعر المستهلك لـ ${ps.length} منتج إلى أقل سعر يحقق الحد الأدنى للربح${r?' (مقرّباً لأعلى لأقرب '+r+')':''}؟`))return;
+  ps.forEach(p=>{const v=prEdit.vals[p.id]=prVal(p);const c=prCalc(p);let sg=suggestConsumer(c.cost,num(pgOf(p.groupId)?.minProfit),c.disc);sg=r?Math.ceil(sg/r)*r:Math.ceil(sg*100)/100;v.consumer=fmtPlain(sg)});render();
+}
+function saveProdPrices(){
+  const ch=D.products.filter(prChangedOne);
+  ch.forEach(p=>{const v=prEdit.vals[p.id];Store.save('products',{...clean(p),consumer:num(v.consumer),discId:v.discId})});
+  prEdit=null;render();toast(ch.length?`تم حفظ أسعار ${ch.length} منتج`:'لم يتغير أي سعر');
+}
 
 /* ---------- منع التكرار ---------- */
 const nameTaken=(list,name,exceptId)=>{const n=normAr(name);return !!n&&list.some(x=>x.id!==exceptId&&normAr(x.name)===n)};

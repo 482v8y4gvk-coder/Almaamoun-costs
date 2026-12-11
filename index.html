@@ -757,12 +757,12 @@ V.cost=()=>{
   if(!gs.find(g=>g.id===selPG))selPG=gs[0]?.id||null;
   const g=gs.find(x=>x.id===selPG);
   const ql=q.trim().toLowerCase();
-  const list=sortList('prod',ql?D.products.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):D.products.filter(p=>p.groupId===selPG),prodSortVal);
+  const list=sortList('prod',(ql?D.products.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):qsF!=='all'?D.products:D.products.filter(p=>p.groupId===selPG)).filter(p=>qsF==='all'||(qsF==='on')===!!p.toQuote),prodSortVal);
   return `<div class="top"><div><h1>التكاليف</h1><p>تكلفة كل منتج وسعره وربحه</p></div>${xlBtns('cost')}</div>
   <div class="split">${groupsPanel('prodGroups',gs,selPG,id=>D.products.filter(p=>p.groupId===id).length,'selPG')}
   <div class="panel">
-    <div class="ph"><h2>${ql?'نتائج البحث':esc(g?.name||'—')}${g&&!ql?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
-      ${g&&!ql?`<button class="btn sm" onclick="editGroup('prodGroups','${g.id}')">تعديل المجموعة</button>`:''}
+    <div class="ph"><h2>${ql?'نتائج البحث':qsF==='on'?'المنتجات المُرسلة إلى العروض':qsF==='off'?'المنتجات غير المُرسلة إلى العروض':esc(g?.name||'—')}${g&&!ql&&qsF==='all'?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
+      ${g&&!ql&&qsF==='all'?`<button class="btn sm" onclick="editGroup('prodGroups','${g.id}')">تعديل المجموعة</button>`:''}
       ${prEdit?`<span class="note" style="margin:0">تم تعديل <b id="prcount">${prChanged()}</b> منتج</span>
       <button class="btn sm" onclick="cancelProdPrices()">إلغاء</button>
       <button class="btn sm pri" data-save onclick="saveProdPrices()">💾 حفظ الأسعار${kb('save')}</button>`
@@ -777,12 +777,12 @@ V.cost=()=>{
       <button class="btn" onclick="prDisc()">تطبيق الخصم</button>
       <button class="btn" onclick="prFixLow()">رفع المنتجات تحت الحد إلى الحد الأدنى</button>
      </div></div>`:''}
-    ${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
+    ${typeof qsChips==='function'?qsChips():''}${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: لحافات، ملايات</div>':
       list.length?list.map(p=>{if(prEdit)return prRow(p,ql);const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=+pieceCount(p).toFixed(2);return `<div class="row prow" onclick="editProd('${p.id}')">
         <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b>
-        <small>${ql?esc(pg?.name||'')+' · ':''}${pcs?pcs+' قطعة: '+piecesText(p):'بدون قياسات'} · ${esc(discOf(p).name)}</small>
-        ${s==='low'?' <span class="badge low">أقل من الحد</span>':s==='np'?' <span class="badge np">بدون سعر</span>':''}</div>
+        <small>${ql||qsF!=='all'?esc(pg?.name||'')+' · ':''}${pcs?pcs+' قطعة: '+piecesText(p):'بدون قياسات'} · ${esc(discOf(p).name)}</small>
+        ${s==='low'?' <span class="badge low">أقل من الحد</span>':s==='np'?' <span class="badge np">بدون سعر</span>':''}${typeof qsSwitch==='function'?qsSwitch(p):''}</div>
         <div class="pstats"><div><small>التكلفة</small>${fmt(c.cost)}</div><div><small>المستهلك</small>${fmt(c.consumer)}</div>
         <div><small>جملة الجملة</small>${fmt(c.whole)}</div><div class="${s==='low'?'badc':s==='ok'?'okc':''}"><small>الربح</small>${s==='np'?'—':fmtP(c.pct)}</div></div></div>`}).join(''):'<div class="empty">لا توجد منتجات</div>'}
   </div></div>`;
@@ -819,6 +819,8 @@ function editProd(id,temp){
       <label>سعر المستهلك<input id="f_cons" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.consumer)}" oninput="E.consumer=this.value;upd()"></label>
       <label>خصم جملة الجملة${combo('p_d',{opts:S.discs.map(d=>({v:d.id,l:d.name,sub:fmtP(num(d.pct),4)})),val:E.discId,onPick:v=>{E.discId=v;upd()}})}</label>
     </div>
+    ${(E.sq=E.sq||{},'')}<label style="display:flex;gap:10px;align-items:center;margin-top:10px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#f6fbf8;cursor:pointer"><input type="checkbox" ${E.toQuote?'checked':''} onchange="E.toQuote=this.checked;document.getElementById('qsPanel').style.display=this.checked?'':'none'" style="width:22px;height:22px"><span><b>📤 إرسال هذا المنتج إلى برنامج عروض الأسعار</b><br><small style="color:var(--mut)">اتركه بلا تأشير للمنتجات الخاصة بعميل واحد.</small></span></label>
+    <div id="qsPanel" style="display:${E.toQuote?'':'none'};border:1px dashed var(--bd);border-radius:12px;padding:10px;margin-top:8px"><b>بيانات المنتج في برنامج العروض</b>${qsFields('E.sq',E.sq)}</div>
   </div>
   <div><div class="sum" id="sum"></div><div id="sug"></div>
     ${temp?`<div id="tcmp"></div><div class="mact"><button class="btn pri" style="flex:1" onclick="saveTempAsNew()">💾 حفظ كمنتج جديد</button>
@@ -900,7 +902,7 @@ function saveProd(){
   const o=Store.save('products',E);selPG=o.groupId;E=null;closeModal();toast('تم الحفظ');
 }
 function dupProd(){
-  cleanProd();const c=clean(E);delete c.id;c.name=uniqueName(D.products,(c.name||'')+' (نسخة)');c.code='';
+  cleanProd();const c=clean(E);delete c.id;delete c.qsKey;delete c.qsSig;c.name=uniqueName(D.products,(c.name||'')+' (نسخة)');c.code='';
   const o=Store.save('products',c);closeModal();toast('تم النسخ — أدخل كوداً للنسخة');setTimeout(()=>editProd(o.id),USE_FB?400:50);
 }
 function delProd(id){if(!confirm('حذف المنتج؟'))return;Store.del('products',id);E=null;closeModal();toast('تم الحذف')}
@@ -2237,6 +2239,151 @@ if(USE_FB){
 }else{
   loadLocal();$('#who').textContent='وضع محلي';render();
 }
+</script>
+<script>var qsF='all';
+/* ===== ربط عروض الأسعار (Smart Quote) — إرسال تلقائي ===== */
+(function(){
+const SQ_CFG={apiKey:"AIzaSyCR0p5SK_Mo-keLbavUkuqpN1ExUMFyTT4",authDomain:"smart-quote-a3238.firebaseapp.com",projectId:"smart-quote-a3238",storageBucket:"smart-quote-a3238.firebasestorage.app",messagingSenderId:"697071706569",appId:"1:697071706569:web:7db50f596502c6519f0818"};
+const idOf=k=>encodeURIComponent(String(k)).replace(/\./g,'%2E').replace(/^__/,'%5F%5F');
+const cfg=()=>S.sq||{};
+const gName=p=>String((pgOf(p.groupId)||{}).name||'').trim();
+const sigOf=p=>JSON.stringify([String(p.code||'').trim(),String(p.name||'').trim(),gName(p),num(p.consumer),p.sq||{}]);
+let sqApp=null,sqAuth=null,sqFs=null,busy=false,again=false,force=false,timer=0;
+const st={state:'off',text:'غير مفعّل',err:'',sent:0,skipped:[],last:0};
+function paint(){const el=document.getElementById('qsStatus');if(!el)return;
+  const flagged=(D.products||[]).filter(p=>p.toQuote).length,synced=(D.products||[]).filter(p=>p.toQuote&&p.qsSig&&p.qsSig===sigOf(p)).length;
+  const col={ok:'#16845b',busy:'#b87916',error:'#c13d45',off:'#68788b'}[st.state]||'#68788b';
+  el.innerHTML=`<b style="color:${col}">● ${esc(st.text)}</b><br><small>مؤشَّر للإرسال: ${flagged} · تمت مزامنته: ${synced}${st.skipped.length?` · تم تجاهل ${st.skipped.length} (بلا كود أو بلا سعر مستهلك): ${esc(st.skipped.slice(0,5).join('، '))}`:''}</small>${st.err?`<br><small style="color:#c13d45">${esc(st.err)}</small>`:''}`}
+function setSt(state,text,err){st.state=state;st.text=text;st.err=err||'';paint()}
+async function connect(){
+  const c=cfg();if(!c.on||!c.email||!c.pass)throw new Error('off');
+  if(!sqApp){sqApp=firebase.initializeApp(SQ_CFG,'sq');sqAuth=sqApp.auth();sqFs=sqApp.firestore()}
+  if(!sqAuth.currentUser||sqAuth.currentUser.email!==c.email){try{await sqAuth.signInWithEmailAndPassword(c.email,c.pass)}catch(e){sqAuth.signOut().catch(()=>{});throw new Error('تعذر تسجيل دخول حساب المزامنة: '+(e.code||e.message))}}
+}
+async function resolveGroup(name,en,sub,subAr){
+  if(!name&&!en)return '';
+  const gs=sqFs.collection('groups');let ref=null,g=null;
+  if(name){const q=await gs.where('nameAr','==',name).limit(1).get();if(!q.empty){ref=q.docs[0].ref;g=q.docs[0].data()}}
+  if(!g){const id=idOf(en||name),d=await gs.doc(id).get();if(d.exists){ref=gs.doc(id);g=d.data()}}
+  if(!g){const nm=en||name;ref=gs.doc(idOf(nm));g={name:nm,nameAr:name||nm,subs:[],subsAr:[]};await ref.set(g)}
+  const sb=sub||subAr||'';
+  if(sb&&!(g.subs||[]).includes(sb)){
+    const subs=[...(g.subs||[]),sb],ar=[...(g.subsAr||[])];while(ar.length<subs.length-1)ar.push('');ar.push(subAr||sub||'');
+    await ref.update({subs,subsAr:ar});
+  }
+  return g.name;
+}
+async function pushOne(p){
+  const key=String(p.code).trim(),ref=sqFs.collection('products').doc(idOf(key)),q=p.sq||{},gm=await resolveGroup(gName(p),(q.group||'').trim(),(q.sub||'').trim(),(q.subAr||'').trim());
+  await sqFs.runTransaction(async tx=>{
+    const snap=await tx.get(ref);let base=null,oldRef=null,oldSnap=null;
+    if(p.qsKey&&p.qsKey!==key){oldRef=sqFs.collection('products').doc(idOf(p.qsKey));oldSnap=await tx.get(oldRef)}
+    if(snap.exists){const d=snap.data();if(d.source!=='costing'||d.costId!==p.id)throw new Error('الكود «'+key+'» مستخدم لصنف آخر في برنامج العروض');base=d}
+    else if(oldSnap&&oldSnap.exists&&oldSnap.data().source==='costing'&&oldSnap.data().costId===p.id)base=oldSnap.data();
+    const c=cfg(),cons=num(p.consumer);
+    const wp=base?num(base.wholesalePct):num(c.wp),pp=base?num(base.plusPct):num(c.pp),ep=base?num(base.exportPct):num(c.ep);
+    const doc={...(base||{name:p.name,contents:'',contentsAr:'',specs:'',specsAr:'',notes:'',notesAr:'',sub:'',measurements:[]}),
+      code:key,nameAr:p.name,main:gm,consumer:cons,wholesalePct:wp,plusPct:pp,exportPct:ep,
+      wholesale:cons*(1-wp/100),plus:cons*(1-pp/100),export:cons*(1-ep/100),source:'costing',costId:p.id};
+    if(base&&base.main!==gm)doc.sub='';
+    if(!base||base.name===base.nameAr)doc.name=p.name;
+    const T=x=>String(x||'').trim();
+    if(T(q.name))doc.name=T(q.name);
+    if(T(q.sub)||T(q.subAr))doc.sub=T(q.sub)||T(q.subAr);
+    [['contents','contents'],['contentsAr','contentsAr'],['specs','specs'],['specsAr','specsAr'],['notes','notes'],['notesAr','notesAr']].forEach(([a,b])=>{if(T(q[a]))doc[b]=T(q[a])});
+    if(T(q.measurements))doc.measurements=T(q.measurements).split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
+    if(oldSnap&&oldSnap.exists&&oldSnap.data().source==='costing'&&oldSnap.data().costId===p.id)tx.delete(oldRef);
+    tx.set(ref,doc);
+  });
+  await userDoc().collection('products').doc(p.id).update({qsKey:key,qsSig:sigOf(p)});
+}
+async function dropOne(id,key){
+  const ref=sqFs.collection('products').doc(idOf(key));
+  await sqFs.runTransaction(async tx=>{const s=await tx.get(ref);if(s.exists&&s.data().source==='costing'&&s.data().costId===id)tx.delete(ref)});
+}
+async function run(){
+  if(busy){again=true;return}
+  const c=cfg();if(!USE_FB||!c.on){setSt('off','غير مفعّل');return}
+  if(!ready||!uid)return;
+  busy=true;const f=force;force=false;
+  try{
+    setSt('busy','جارٍ المزامنة…');await connect();
+    const prods=D.products||[];st.skipped=[];let n=0;
+    for(const p of prods.filter(x=>x.toQuote)){
+      if(!String(p.code||'').trim()||num(p.consumer)<=0){st.skipped.push(p.name||p.code||'?');continue}
+      if(!f&&p.qsSig===sigOf(p)&&p.qsKey===String(p.code).trim())continue;
+      try{await pushOne(p);n++}catch(e){st.err=(e.message||e)+'';st.skipped.push(p.name)}
+    }
+    for(const p of prods.filter(x=>!x.toQuote&&x.qsKey)){
+      await dropOne(p.id,p.qsKey);
+      await userDoc().collection('products').doc(p.id).update({qsKey:firebase.firestore.FieldValue.delete(),qsSig:firebase.firestore.FieldValue.delete()});n++;
+    }
+    st.sent+=n;st.last=Date.now();
+    setSt(st.err?'error':'ok',st.err?'تمت المزامنة مع أخطاء':'متصل ومحدَّث'+(n?` — أُرسل ${n}`:''),st.err);
+  }catch(e){setSt(e.message==='off'?'off':'error',e.message==='off'?'غير مفعّل':'خطأ في المزامنة',e.message==='off'?'':String(e.message||e))}
+  finally{busy=false;if(again){again=false;schedule()}}
+}
+function schedule(ms){clearTimeout(timer);timer=setTimeout(run,ms||1500)}
+window.qsSyncNow=()=>{force=true;st.err='';run()};
+/* hooks */
+const _ch=changed;changed=function(){_ch.apply(this,arguments);if(cfg().on&&ready)schedule()};
+const _save=Store.save.bind(Store);
+Store.save=function(col,obj){
+  if(col==='products'){if(obj.qsKey&&D.products.some(x=>x.id!==obj.id&&x.qsKey===obj.qsKey)){delete obj.qsKey;delete obj.qsSig}}
+  return _save(col,obj)};
+const _del=Store.del.bind(Store);
+Store.del=function(col,id){
+  if(col==='products'&&USE_FB&&cfg().on){const p=D.products.find(x=>x.id===id);if(p&&p.qsKey){connect().then(()=>dropOne(p.id,p.qsKey)).catch(()=>{})}}
+  return _del(col,id)};
+
+/* fields shared by the product form and the quick modal */
+const FLD=[['name','الاسم بالإنجليزية'],['group','المجموعة بالإنجليزية'],['subAr','المجموعة الفرعية (عربي)'],['sub','المجموعة الفرعية (إنجليزي)'],['contentsAr','المحتويات (عربي)'],['contents','المحتويات (إنجليزي)'],['specsAr','المواصفات (عربي)'],['specs','المواصفات (إنجليزي)'],['measurements','المقاسات (افصل بينها بفاصلة)'],['notesAr','ملاحظات (عربي)'],['notes','ملاحظات (إنجليزي)']];
+window.qsFields=(ref,cur)=>`<div class="grid2" style="margin-top:10px">${FLD.map(([k,l])=>`<label${k==='measurements'||k.startsWith('contents')||k.startsWith('specs')||k.startsWith('notes')?'':''}>${l}<input value="${esc((cur||{})[k]||'')}" oninput="${ref}.${k}=this.value"></label>`).join('')}</div><p class="note" style="margin:8px 0 0">كل الحقول اختيارية. الحقل الفارغ لا يغيّر ما كتبته في برنامج العروض.</p>`;
+window.qsSwitch=p=>{
+  if(!cfg().on)return `<button class="qsw ${p.toQuote?'on':''}" onclick="event.stopPropagation();qsToggle('${p.id}')">📤 ${p.toQuote?'ON':'OFF'}</button>`;
+  const bad=p.toQuote&&(!String(p.code||'').trim()||num(p.consumer)<=0),ok=p.toQuote&&p.qsSig&&p.qsSig===sigOf(p);
+  return `<button class="qsw ${p.toQuote?(bad?'warn':ok?'on':'wait'):''}" title="${bad?'يحتاج كوداً وسعر مستهلك':ok?'تمت المزامنة':p.toQuote?'بانتظار المزامنة':'غير مرسل'}" onclick="event.stopPropagation();qsToggle('${p.id}')">📤 ${p.toQuote?(bad?'ON ⚠':ok?'ON ✓':'ON …'):'OFF'}</button>`};
+window.qsToggle=id=>{
+  const p=D.products.find(x=>x.id===id);if(!p)return;
+  window.QS={...(p.sq||{})};
+  openModal(`<div class="mhead"><h3>📤 ${esc(p.name)} — بيانات عروض الأسعار</h3><button class="btn sm" onclick="closeModal()">✕ إغلاق</button></div>
+  <p class="note">${p.toQuote?'هذا المنتج مُرسل إلى عروض الأسعار. عدّل بياناته أو أوقف الإرسال.':'أدخل بيانات المنتج لبرنامج العروض ثم احفظ لبدء الإرسال.'} سعر المستهلك: <b>${fmt(num(p.consumer))}</b></p>
+  ${qsFields('QS',window.QS)}
+  <div class="mact"><button class="btn pri" style="flex:1" onclick="qsApply('${id}',true)">${p.toQuote?'حفظ':'حفظ وبدء الإرسال'}</button>${p.toQuote?`<button class="btn red" onclick="qsApply('${id}',false)">إيقاف الإرسال</button>`:''}</div>`,true)};
+window.qsApply=(id,on)=>{
+  const p=D.products.find(x=>x.id===id);if(!p)return;
+  if(!on&&!confirm('إيقاف الإرسال؟ سيُحذف هذا المنتج من برنامج عروض الأسعار (العروض القديمة تبقى كما هي).'))return;
+  Store.save('products',{...clean(p),toQuote:on,sq:{...window.QS}});closeModal();toast(on?'سيُرسل إلى عروض الأسعار':'تم إيقاف الإرسال')};
+const css=document.createElement('style');css.textContent='.qsw{border:1px solid #cbd5e1;background:#f1f5f9;color:#64748b;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-inline-start:6px;font-family:inherit}.qsw.on{background:#dcfce7;color:#166534;border-color:#86efac}.qsw.wait{background:#fef9c3;color:#854d0e;border-color:#fde047}.qsw.warn{background:#fee2e2;color:#991b1b;border-color:#fca5a5}';document.head.appendChild(css);
+
+window.qsChips=()=>{const n=D.products.length,on=D.products.filter(p=>p.toQuote).length;
+  const c=(k,l)=>`<button class="btn sm ${qsF===k?'pri':''}" onclick="qsF='${k}';render()">${l}</button>`;
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px;align-items:center"><small style="color:var(--mut)">عرض بحسب الإرسال لعروض الأسعار:</small>${c('all','الكل ('+n+')')}${c('on','📤 مُرسلة ON ('+on+')')}${c('off','غير مُرسلة OFF ('+(n-on)+')')}</div>`};
+/* settings card */
+window.qsSave=function(){
+  const sq={on:document.getElementById('qs_on').checked,email:document.getElementById('qs_email').value.trim(),pass:document.getElementById('qs_pass').value,
+    wp:num(document.getElementById('qs_wp').value),pp:num(document.getElementById('qs_pp').value),ep:num(document.getElementById('qs_ep').value)};
+  if(sq.on&&(!sq.email||!sq.pass))return toast('أدخل بريد وكلمة مرور حساب المزامنة');
+  if(sqAuth)sqAuth.signOut().catch(()=>{});
+  Store.saveSettings({sq});toast('تم حفظ إعدادات الربط');force=true;st.err='';setTimeout(run,300)};
+window.qsMarkAll=async function(v){
+  const list=(D.products||[]).filter(p=>!!p.toQuote!==v);if(!list.length)return toast('لا شيء لتغييره');
+  if(!confirm((v?'تأشير ':'إلغاء تأشير ')+list.length+' منتج للإرسال إلى عروض الأسعار؟'))return;
+  for(let i=0;i<list.length;i+=400){const b=fs.batch();list.slice(i,i+400).forEach(p=>b.update(userDoc().collection('products').doc(p.id),{toQuote:v}));await b.commit()}
+  toast('تم')};
+const card=()=>{const c=cfg();return `<div class="card setsec"><h3>🔗 ربط عروض الأسعار (Smart Quote)</h3>
+  <p class="note" style="margin:0 0 10px">يُرسل المنتجات المؤشَّر عليها (خانة «إرسال إلى عروض الأسعار» داخل المنتج) تلقائياً مع سعر المستهلك فقط. عند إلغاء التأشير أو حذف المنتج يُحذف من عروض الأسعار، والعروض القديمة تبقى كما هي.</p>
+  <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="qs_on" ${c.on?'checked':''} style="width:20px;height:20px"> تفعيل الإرسال التلقائي</label>
+  <div class="grid2"><label>بريد حساب المزامنة<input id="qs_email" type="email" autocomplete="off" value="${esc(c.email||'')}"></label>
+  <label>كلمة مروره<input id="qs_pass" type="password" autocomplete="new-password" value="${esc(c.pass||'')}"></label></div>
+  <p class="note" style="margin:10px 0 6px">نسب الخصم الافتراضية للأصناف الجديدة في عروض الأسعار (من سعر المستهلك، وتُعدَّل هناك لكل صنف):</p>
+  <div class="grid3"><label>جملة %<input id="qs_wp" class="num" inputmode="decimal" value="${esc(c.wp||0)}"></label><label>جملة بلس %<input id="qs_pp" class="num" inputmode="decimal" value="${esc(c.pp||0)}"></label><label>تصدير %<input id="qs_ep" class="num" inputmode="decimal" value="${esc(c.ep||0)}"></label></div>
+  <div class="mact" style="margin-top:12px"><button class="btn pri" onclick="qsSave()">حفظ وتشغيل</button><button class="btn" onclick="qsSyncNow()">🔄 مزامنة الآن</button></div>
+  <div class="mact" style="margin-top:8px"><button class="btn sm" onclick="qsMarkAll(true)">تأشير كل المنتجات للإرسال</button><button class="btn sm" onclick="qsMarkAll(false)">إلغاء تأشير الكل</button></div>
+  <div id="qsStatus" style="margin-top:10px;line-height:1.7"></div></div>`};
+const _vs=V.set;V.set=function(){const h=_vs.apply(this,arguments);setTimeout(paint,0);return h.replace('<div class="card setsec"><h3>الحساب</h3>',card()+'<div class="card setsec"><h3>الحساب</h3>')};
+if(USE_FB)firebase.auth().onAuthStateChanged(u=>{if(!u){if(sqAuth)sqAuth.signOut().catch(()=>{});setSt('off','غير مفعّل')}});
+})();
 </script>
 </body>
 </html>

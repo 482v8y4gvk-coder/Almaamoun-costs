@@ -530,13 +530,26 @@ function buildNav(){
 function go(v){if(v!==view&&typeof supEdit!=='undefined'&&!leaveSupEdit())return;if(v!==view&&typeof prEdit!=='undefined'&&!leaveProdPrices())return;view=v;q='';render();window.scrollTo(0,0)}
 
 let rq=0;
-function changed(){MM=null;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
+/* لا نعيد رسم الصفحة أثناء لمس/تمرير المستخدم (تحديثات البيانات تنتظر حتى يتوقف) */
+let touchBusy=false,touchT=0,pendRender=false;
+function holdTouch(){touchBusy=true;clearTimeout(touchT)}
+function releaseTouch(){clearTimeout(touchT);touchT=setTimeout(()=>{touchBusy=false;if(pendRender){pendRender=false;render()}},700)}
+document.addEventListener('touchstart',holdTouch,{passive:true});
+document.addEventListener('touchend',releaseTouch,{passive:true});
+document.addEventListener('touchcancel',releaseTouch,{passive:true});
+document.addEventListener('scroll',e=>{if(touchBusy||(e.target&&e.target.nodeType===1&&e.target.scrollWidth>e.target.clientWidth)){holdTouch();releaseTouch()}},{passive:true,capture:true});
+function changed(){MM=null;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(touchBusy){pendRender=true;return}render()})}
+const KEEP_SCROLL=['.glist','.chips','.cmpwrap','.seg','.prtools'];
+let lastNavView=null;
 function render(){
+  const sameView=lastNavView===view;
   document.querySelectorAll('[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
-  const ba=document.querySelector('#bnav a.on');if(ba&&ba.scrollIntoView&&$('#bnav').scrollWidth>$('#bnav').clientWidth)try{ba.scrollIntoView({inline:'nearest',block:'nearest'})}catch(_){}
+  if(lastNavView!==view){lastNavView=view;const ba=document.querySelector('#bnav a.on');if(ba&&ba.scrollIntoView&&$('#bnav').scrollWidth>$('#bnav').clientWidth)try{ba.scrollIntoView({inline:'nearest',block:'nearest'})}catch(_){}}
   if(!ready){$('#main').innerHTML='<div class="loading">جارِ التحميل…</div>';return}
   const ae=document.activeElement,fid=ae&&ae.id,pos=ae&&ae.selectionStart;
+  const sv=sameView?KEEP_SCROLL.map(sel=>[...document.querySelectorAll('#main '+sel)].map(el=>el.scrollLeft)):null;
   $('#main').innerHTML=(USE_FB?'':'<div class="banner">⚠️ وضع التجربة: البيانات محفوظة على هذا الجهاز فقط. أضف إعدادات Firebase في الملف للمزامنة بين الأجهزة.</div>')+V[view]();
+  if(sv)KEEP_SCROLL.forEach((sel,i)=>document.querySelectorAll('#main '+sel).forEach((el,k)=>{const v=sv[i][k];if(v)el.scrollLeft=v}));
   if(fid==='q'){const el=$('#q');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
   if($('#modal').classList.contains('open')&&typeof E!=='undefined'&&E&&$('#sum'))upd();
   if($('#modal').classList.contains('open')&&typeof OF!=='undefined'&&OF&&$('#ores'))drawOffer();
@@ -2247,7 +2260,10 @@ const SQ_CFG={apiKey:"AIzaSyCR0p5SK_Mo-keLbavUkuqpN1ExUMFyTT4",authDomain:"smart
 const idOf=k=>encodeURIComponent(String(k)).replace(/\./g,'%2E').replace(/^__/,'%5F%5F');
 const cfg=()=>S.sq||{};
 const gName=p=>String((pgOf(p.groupId)||{}).name||'').trim();
-const sigOf=p=>JSON.stringify([String(p.code||'').trim(),String(p.name||'').trim(),gName(p),num(p.consumer),p.sq||{},2]);
+const normSq=q=>{const o={};Object.keys(q||{}).sort().forEach(k=>{const v=String(q[k]??'').trim();if(v!=='')o[k]=v});return o};
+const sigOf=p=>JSON.stringify([String(p.code||'').trim(),String(p.name||'').trim(),gName(p),num(p.consumer),normSq(p.sq),3]);
+const failSig=new Map(),failMsg=new Map();
+const failTxt=()=>{const ids=[...failSig.keys()].filter(id=>{const p=(D.products||[]).find(x=>x.id===id);return p&&p.toQuote&&failSig.get(id)===sigOf(p)});return ids.length?`لم يُرسل ${ids.length} منتج: `+ids.slice(0,4).map(id=>failMsg.get(id)).join(' — '):''};
 let sqApp=null,sqAuth=null,sqFs=null,busy=false,again=false,force=false,timer=0;
 const st={state:'off',text:'غير مفعّل',err:'',sent:0,skipped:[],last:0};
 function paint(){const el=document.getElementById('qsStatus');if(!el)return;
@@ -2285,46 +2301,35 @@ function variants(p){
   }
   return [{key:code,meas:null,cons}];
 }
-async function pushOne(p){
-  const q=p.sq||{},gr=await resolveGroup(gName(p),(q.group||'').trim(),(q.sub||'').trim(),(q.subAr||'').trim());
-  const vs=variants(p),keys=vs.map(v=>v.key),code=String(p.code).trim();
-  for(const v of vs)await pushVar(p,v,gr);
-  for(const k of new Set([...(p.qsKeys||[]),...(p.qsKey?[p.qsKey]:[])]))if(!keys.includes(k))await dropOne(p.id,k);
-  await userDoc().collection('products').doc(p.id).update({qsKey:code,qsKeys:keys,qsSig:sigOf(p),qsSent:Object.keys(q).filter(k=>String(q[k]??'').trim()!=='')});
+/* يبني مستند الصنف في برنامج العروض (بدون اتصال) */
+function buildDoc(p,v,gr,base){
+  const q=p.sq||{},key=v.key,c=cfg(),cons=v.cons;
+  const has=x=>String(x==null?'':x).trim()!=='';
+  const sent=Array.isArray(p.qsSent)?p.qsSent:[],cleared=k=>sent.includes(k)&&!has(q[k]);
+  const pv=(k,bk,ck)=>has(q[k])?num(q[k]):cleared(k)?0:base?num(base[bk]):num(c[ck]);
+  const wp=pv('wp','wholesalePct','wp'),pp=pv('pp','plusPct','pp'),ep=pv('ep','exportPct','ep');
+  const doc={...(base||{name:p.name,contents:'',contentsAr:'',specs:'',specsAr:'',notes:'',notesAr:'',sub:'',measurements:[]}),
+    code:key,nameAr:p.name,main:gr.name,mainAr:gr.nameAr,consumer:cons,wholesalePct:wp,plusPct:pp,exportPct:ep,
+    wholesale:cons*(1-wp/100),plus:cons*(1-pp/100),export:cons*(1-ep/100),source:'costing',costId:p.id};
+  if(base&&base.main!==gr.name){doc.sub='';doc.subAr=''}
+  if(!base||base.name===base.nameAr)doc.name=p.name;
+  const T=x=>String(x||'').trim();
+  if(T(q.name))doc.name=T(q.name);
+  if(T(q.sub)||T(q.subAr)){doc.sub=T(q.sub)||T(q.subAr);doc.subAr=T(q.subAr)||T(q.sub)}
+  else if(doc.sub&&!doc.subAr){const i=(gr.subs||[]).indexOf(doc.sub);if(i>=0&&gr.subsAr[i])doc.subAr=gr.subsAr[i]}
+  ['contents','contentsAr','specs','specsAr','notes','notesAr'].forEach(k=>{if(T(q[k]))doc[k]=T(q[k])});
+  if(v.meas)doc.measurements=v.meas;else if(T(q.measurements))doc.measurements=T(q.measurements).split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
+  if(cleared('name'))doc.name=p.name;
+  if((cleared('sub')||cleared('subAr'))&&!T(q.sub)&&!T(q.subAr)){doc.sub='';doc.subAr=''}
+  ['contents','contentsAr','specs','specsAr','notes','notesAr'].forEach(k=>{if(cleared(k))doc[k]=''});
+  if(cleared('measurements'))doc.measurements=[];
+  return doc;
 }
-async function pushVar(p,v,gr){
-  const code0=String(p.code).trim(),key=v.key,ref=sqFs.collection('products').doc(idOf(key)),q=p.sq||{};
-  const oldKey=p.qsKey&&p.qsKey!==code0?p.qsKey+key.slice(code0.length):'';
-  await sqFs.runTransaction(async tx=>{
-    const snap=await tx.get(ref);let base=null,oldRef=null,oldSnap=null;
-    if(oldKey&&oldKey!==key){oldRef=sqFs.collection('products').doc(idOf(oldKey));oldSnap=await tx.get(oldRef)}
-    if(snap.exists){const d=snap.data();if(d.source!=='costing'||d.costId!==p.id)throw new Error('الكود «'+key+'» مستخدم لصنف آخر في برنامج العروض');base=d}
-    else if(oldSnap&&oldSnap.exists&&oldSnap.data().source==='costing'&&oldSnap.data().costId===p.id)base=oldSnap.data();
-    const c=cfg(),cons=v.cons;
-    const has=v=>String(v==null?'':v).trim()!=='';
-    /* حقل كان مُرسلاً ثم أُفرغ في التكاليف ← يُفرغ في برنامج العروض أيضاً */
-    const sent=Array.isArray(p.qsSent)?p.qsSent:[],cleared=k=>sent.includes(k)&&!has(q[k]);
-    const pv=(k,bk,ck)=>has(q[k])?num(q[k]):cleared(k)?0:base?num(base[bk]):num(c[ck]);
-    const wp=pv('wp','wholesalePct','wp'),pp=pv('pp','plusPct','pp'),ep=pv('ep','exportPct','ep');
-    const doc={...(base||{name:p.name,contents:'',contentsAr:'',specs:'',specsAr:'',notes:'',notesAr:'',sub:'',measurements:[]}),
-      code:key,nameAr:p.name,main:gr.name,mainAr:gr.nameAr,consumer:cons,wholesalePct:wp,plusPct:pp,exportPct:ep,
-      wholesale:cons*(1-wp/100),plus:cons*(1-pp/100),export:cons*(1-ep/100),source:'costing',costId:p.id};
-    if(base&&base.main!==gr.name){doc.sub='';doc.subAr=''}
-    if(!base||base.name===base.nameAr)doc.name=p.name;
-    const T=x=>String(x||'').trim();
-    if(T(q.name))doc.name=T(q.name);
-    if(T(q.sub)||T(q.subAr)){doc.sub=T(q.sub)||T(q.subAr);doc.subAr=T(q.subAr)||T(q.sub)}
-    else if(doc.sub&&!doc.subAr){const i=(gr.subs||[]).indexOf(doc.sub);if(i>=0&&gr.subsAr[i])doc.subAr=gr.subsAr[i]}
-    [['contents','contents'],['contentsAr','contentsAr'],['specs','specs'],['specsAr','specsAr'],['notes','notes'],['notesAr','notesAr']].forEach(([a,b])=>{if(T(q[a]))doc[b]=T(q[a])});
-    if(v.meas)doc.measurements=v.meas;else if(T(q.measurements))doc.measurements=T(q.measurements).split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
-    if(cleared('name'))doc.name=p.name;
-    if((cleared('sub')||cleared('subAr'))&&!T(q.sub)&&!T(q.subAr)){doc.sub='';doc.subAr=''}
-    ['contents','contentsAr','specs','specsAr','notes','notesAr'].forEach(k=>{if(cleared(k))doc[k]=''});
-    if(cleared('measurements'))doc.measurements=[];
-    if(oldSnap&&oldSnap.exists&&oldSnap.data().source==='costing'&&oldSnap.data().costId===p.id)tx.delete(oldRef);
-    tx.set(ref,doc);
-  });
-}
+/* كتابة دفعات (حتى 450 عملية في كل دفعة) بدل عملية لكل منتج */
+function batcher(db){let b=db.batch(),n=0;const done=[];
+  const flush=async()=>{if(n){await b.commit();b=db.batch();n=0}};
+  return {set:async(r,d)=>{b.set(r,d);if(++n>=450)await flush()},del:async r=>{b.delete(r);if(++n>=450)await flush()},flush}}
+async function saveMeta(ups){for(let i=0;i<ups.length;i+=450){const b=fs.batch();ups.slice(i,i+450).forEach(([id,o])=>b.update(userDoc().collection('products').doc(id),o));await b.commit()}}
 async function dropOne(id,key){
   const ref=sqFs.collection('products').doc(idOf(key));
   await sqFs.runTransaction(async tx=>{const s=await tx.get(ref);if(s.exists&&s.data().source==='costing'&&s.data().costId===id)tx.delete(ref)});
@@ -2333,21 +2338,63 @@ async function run(){
   if(busy){again=true;return}
   const c=cfg();if(!USE_FB||!c.on){setSt('off','غير مفعّل');return}
   if(!ready||!uid)return;
-  busy=true;const f=force;force=false;
+  const f=force;
+  const prods=D.products||[];st.skipped=[];
+  const todo=[],drop=prods.filter(x=>!x.toQuote&&x.qsKey);
+  prods.filter(x=>x.toQuote).forEach(p=>{
+    if(!String(p.code||'').trim()||num(p.consumer)<=0){st.skipped.push(p.name||p.code||'?');return}
+    if(!f&&failSig.get(p.id)===sigOf(p))return; // فشل سابقاً ولم يتغير — لا نعيد المحاولة تلقائياً
+    if(f||p.qsSig!==sigOf(p)||p.qsKey!==String(p.code).trim())todo.push(p)});
+  if(!todo.length&&!drop.length){force=false;const fe=failTxt();setSt(fe?'error':'ok',fe?'تمت المزامنة مع أخطاء':'متصل ومحدَّث',fe);return}
+  busy=true;force=false;st.err='';if(f){failSig.clear();failMsg.clear()}
   try{
-    setSt('busy','جارٍ المزامنة…');await connect();
-    const prods=D.products||[];st.skipped=[];let n=0;
-    for(const p of prods.filter(x=>x.toQuote)){
-      if(!String(p.code||'').trim()||num(p.consumer)<=0){st.skipped.push(p.name||p.code||'?');continue}
-      if(!f&&p.qsSig===sigOf(p)&&p.qsKey===String(p.code).trim())continue;
-      try{await pushOne(p);n++}catch(e){st.err=(e.message||e)+'';st.skipped.push(p.name)}
+    setSt('busy',`جارٍ المزامنة… 0 / ${todo.length+drop.length}`);await connect();
+    // قراءة كل المجموعات والأصناف مرة واحدة
+    // المجموعات: قراءة واحدة. الأصناف: كلها مرة واحدة إذا كانت كثيرة، وإلا فقط المطلوبة (بالتوازي)
+    const need=new Set();
+    todo.forEach(p=>{const code=String(p.code).trim();variants(p).forEach(v=>{need.add(idOf(v.key));if(p.qsKey&&p.qsKey!==code)need.add(idOf(p.qsKey+v.key.slice(code.length)))});(p.qsKeys||[]).concat(p.qsKey?[p.qsKey]:[]).forEach(k=>need.add(idOf(k)))});
+    drop.forEach(p=>(p.qsKeys||[]).concat([p.qsKey]).forEach(k=>need.add(idOf(k))));
+    const gq=await sqFs.collection('groups').get();
+    const G=gq.docs.map(d=>({id:d.id,ref:d.ref,data:d.data()}));
+    const P=new Map();
+    if(need.size>60){const pq=await sqFs.collection('products').get();pq.docs.forEach(d=>P.set(d.id,d.data()))}
+    else{const ids=[...need];const snaps=await Promise.all(ids.map(id=>sqFs.collection('products').doc(id).get()));snaps.forEach((d,k)=>{if(d.exists)P.set(ids[k],d.data())})}
+    const W=batcher(sqFs),meta=[];let n=0,i=0;
+    const grp=async(name,en,sub,subAr)=>{
+      let g=(name&&G.find(x=>x.data.nameAr===name))||G.find(x=>x.id===idOf(en||name));
+      if(!g){const nm=en||name;g={id:idOf(nm),ref:sqFs.collection('groups').doc(idOf(nm)),data:{name:nm,nameAr:name||nm,subs:[],subsAr:[]}};G.push(g);await W.set(g.ref,g.data)}
+      const sb=sub||subAr||'';
+      if(sb&&!(g.data.subs||[]).includes(sb)){const subs=[...(g.data.subs||[]),sb],ar=[...(g.data.subsAr||[])];while(ar.length<subs.length-1)ar.push('');ar.push(subAr||sub||'');g.data={...g.data,subs,subsAr:ar};await W.set(g.ref,g.data)}
+      const d=g.data;return {name:d.name,nameAr:d.nameAr||name||d.name,subs:d.subs||[],subsAr:d.subsAr||[]}};
+    const mine=(id,pid)=>{const d=P.get(id);return d&&d.source==='costing'&&d.costId===pid?d:null};
+    for(const p of todo){
+      try{
+        const q=p.sq||{},code=String(p.code).trim();
+        const gr=await grp(gName(p),(q.group||'').trim(),(q.sub||'').trim(),(q.subAr||'').trim());
+        const vs=variants(p),keys=vs.map(v=>v.key);
+        const conflict=vs.find(v=>{const d=P.get(idOf(v.key));return d&&!(d.source==='costing'&&d.costId===p.id)});
+        if(conflict)throw new Error('الكود «'+conflict.key+'» مستخدم لصنف آخر في برنامج العروض');
+        for(const v of vs){
+          const id=idOf(v.key),oldKey=p.qsKey&&p.qsKey!==code?p.qsKey+v.key.slice(code.length):'';
+          const base=mine(id,p.id)||(oldKey?mine(idOf(oldKey),p.id):null);
+          const doc=buildDoc(p,v,gr,base);await W.set(sqFs.collection('products').doc(id),doc);P.set(id,doc);
+        }
+        const old=new Set([...(p.qsKeys||[]),...(p.qsKey?[p.qsKey]:[])]);
+        if(p.qsKey&&p.qsKey!==code)vs.forEach(v=>old.add(p.qsKey+v.key.slice(code.length)));
+        for(const k of old)if(!keys.includes(k)&&mine(idOf(k),p.id)){await W.del(sqFs.collection('products').doc(idOf(k)));P.delete(idOf(k))}
+        meta.push([p.id,{qsKey:code,qsKeys:keys,qsSig:sigOf(p),qsSent:Object.keys(q).filter(k=>String(q[k]??'').trim()!=='')}]);n++;
+      }catch(e){st.skipped.push(p.name);failSig.set(p.id,sigOf(p));failMsg.set(p.id,(p.name||p.code)+': '+(e.message||e))}
+      if(++i%10===0)setSt('busy',`جارٍ المزامنة… ${i} / ${todo.length+drop.length}`);
     }
-    for(const p of prods.filter(x=>!x.toQuote&&x.qsKey)){
-      for(const k of new Set([...(p.qsKeys||[]),p.qsKey]))await dropOne(p.id,k);
-      await userDoc().collection('products').doc(p.id).update({qsKey:firebase.firestore.FieldValue.delete(),qsKeys:firebase.firestore.FieldValue.delete(),qsSig:firebase.firestore.FieldValue.delete()});n++;
+    for(const p of drop){
+      for(const k of new Set([...(p.qsKeys||[]),p.qsKey]))if(mine(idOf(k),p.id)){await W.del(sqFs.collection('products').doc(idOf(k)));P.delete(idOf(k))}
+      meta.push([p.id,{qsKey:firebase.firestore.FieldValue.delete(),qsKeys:firebase.firestore.FieldValue.delete(),qsSig:firebase.firestore.FieldValue.delete()}]);n++;i++;
     }
+    setSt('busy','جارٍ الحفظ…');
+    await W.flush();          // أولاً برنامج العروض
+    await saveMeta(meta);     // ثم تعليم المنتجات كمُزامنة
     st.sent+=n;st.last=Date.now();
-    setSt(st.err?'error':'ok',st.err?'تمت المزامنة مع أخطاء':'متصل ومحدَّث'+(n?` — أُرسل ${n}`:''),st.err);
+    const er=failTxt();setSt(er?'error':'ok',er?'تمت المزامنة مع أخطاء':'متصل ومحدَّث'+(n?` — أُرسل ${n}`:''),er);
   }catch(e){setSt(e.message==='off'?'off':'error',e.message==='off'?'غير مفعّل':'خطأ في المزامنة',e.message==='off'?'':String(e.message||e))}
   finally{busy=false;if(again){again=false;schedule()}}
 }

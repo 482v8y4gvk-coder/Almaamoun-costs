@@ -819,7 +819,7 @@ function editProd(id,temp){
       <label>سعر المستهلك<input id="f_cons" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.consumer)}" oninput="E.consumer=this.value;upd()"></label>
       <label>خصم جملة الجملة${combo('p_d',{opts:S.discs.map(d=>({v:d.id,l:d.name,sub:fmtP(num(d.pct),4)})),val:E.discId,onPick:v=>{E.discId=v;upd()}})}</label>
     </div>
-    ${(E.sq=E.sq||{},'')}<label style="display:flex;gap:10px;align-items:center;margin-top:10px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#f6fbf8;cursor:pointer"><input type="checkbox" ${E.toQuote?'checked':''} onchange="E.toQuote=this.checked;document.getElementById('qsPanel').style.display=this.checked?'':'none'" style="width:22px;height:22px"><span><b>📤 إرسال هذا المنتج إلى برنامج عروض الأسعار</b><br><small style="color:var(--mut)">اتركه بلا تأشير للمنتجات الخاصة بعميل واحد.</small></span></label>
+    ${(qsDefaults(E),'')}<label style="display:flex;gap:10px;align-items:center;margin-top:10px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#f6fbf8;cursor:pointer"><input type="checkbox" ${E.toQuote?'checked':''} onchange="E.toQuote=this.checked;document.getElementById('qsPanel').style.display=this.checked?'':'none'" style="width:22px;height:22px"><span><b>📤 إرسال هذا المنتج إلى برنامج عروض الأسعار</b><br><small style="color:var(--mut)">اتركه بلا تأشير للمنتجات الخاصة بعميل واحد.</small></span></label>
     <div id="qsPanel" style="display:${E.toQuote?'':'none'};border:1px dashed var(--bd);border-radius:12px;padding:10px;margin-top:8px"><b>بيانات المنتج في برنامج العروض</b>${qsFields('E.sq',E.sq)}</div>
   </div>
   <div><div class="sum" id="sum"></div><div id="sug"></div>
@@ -2338,14 +2338,26 @@ Store.del=function(col,id){
 
 /* fields shared by the product form and the quick modal */
 const FLD=[['name','الاسم بالإنجليزية'],['group','المجموعة بالإنجليزية'],['subAr','المجموعة الفرعية (عربي)'],['sub','المجموعة الفرعية (إنجليزي)'],['contentsAr','المحتويات (عربي)'],['contents','المحتويات (إنجليزي)'],['specsAr','المواصفات (عربي)'],['specs','المواصفات (إنجليزي)'],['measurements','المقاسات (افصل بينها بفاصلة)'],['notesAr','ملاحظات (عربي)'],['notes','ملاحظات (إنجليزي)']];
-window.qsFields=(ref,cur)=>`<div class="grid2" style="margin-top:10px">${FLD.map(([k,l])=>`<label${k==='measurements'||k.startsWith('contents')||k.startsWith('specs')||k.startsWith('notes')?'':''}>${l}<input value="${esc((cur||{})[k]||'')}" oninput="${ref}.${k}=this.value"></label>`).join('')}</div><p class="note" style="margin:8px 0 0">كل الحقول اختيارية. الحقل الفارغ لا يغيّر ما كتبته في برنامج العروض.</p>`;
+const PAIRS={subAr:'sub',contentsAr:'contents',specsAr:'specs',notesAr:'notes'};
+const hist=k=>{const seen=new Set(),out=[];[...(D.products||[])].sort((x,y)=>(y.updated||0)-(x.updated||0)).forEach(p=>{const v=String(((p.sq||{})[k])||'').trim();if(v&&!seen.has(v)){seen.add(v);out.push(v)}});return out};
+window.qsGroupDefault=gid=>{const l=[...(D.products||[])].filter(p=>p.groupId===gid&&p.sq&&String(p.sq.group||'').trim()).sort((x,y)=>(y.updated||0)-(x.updated||0));return l.length?String(l[0].sq.group).trim():''};
+window.qsDefaults=e=>{e.sq=e.sq||{};if(!String(e.sq.group||'').trim()){const g=qsGroupDefault(e.groupId);if(g)e.sq.group=g}return e.sq};
+window.qsPair=(ref,ar,en,el)=>{const o=Function('return '+ref)();o[ar]=el.value;const v=el.value.trim();if(!v)return;
+  const m=(D.products||[]).find(p=>p.sq&&String(p.sq[ar]||'').trim()===v&&String(p.sq[en]||'').trim());
+  if(m&&!String(o[en]||'').trim()){o[en]=m.sq[en];const t=document.getElementById('qsi_'+en);if(t)t.value=m.sq[en]}};
+window.qsFields=(ref,cur)=>{cur=cur||{};
+  const inp=([k,l])=>{const list=k==='name'?'':` list="qsl_${k}"`;
+    const on=PAIRS[k]?`oninput="${ref}.${k}=this.value" onchange="qsPair('${ref}','${k}','${PAIRS[k]}',this)"`:`oninput="${ref}.${k}=this.value"`;
+    return `<label>${l}<input id="qsi_${k}" autocomplete="off"${list} value="${esc(cur[k]||'')}" ${on}></label>`};
+  const dls=FLD.filter(f=>f[0]!=='name').map(([k])=>`<datalist id="qsl_${k}">${hist(k).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
+  return `<div class="grid2" style="margin-top:10px">${FLD.map(inp).join('')}</div>${dls}<p class="note" style="margin:8px 0 0">كل الحقول اختيارية ما عدا ما تريد تغييره. تُحفظ القيم التي تكتبها (عدا الاسم) وتظهر كاقتراحات في المرات القادمة، واختيار قيمة عربية سبق استخدامها يملأ مقابلها الإنجليزي تلقائيًا. الحقل الفارغ لا يغيّر ما كتبته في برنامج العروض.</p>`};
 window.qsSwitch=p=>{
   if(!cfg().on)return `<button class="qsw ${p.toQuote?'on':''}" onclick="event.stopPropagation();qsToggle('${p.id}')">📤 ${p.toQuote?'ON':'OFF'}</button>`;
   const bad=p.toQuote&&(!String(p.code||'').trim()||num(p.consumer)<=0),ok=p.toQuote&&p.qsSig&&p.qsSig===sigOf(p);
   return `<button class="qsw ${p.toQuote?(bad?'warn':ok?'on':'wait'):''}" title="${bad?'يحتاج كوداً وسعر مستهلك':ok?'تمت المزامنة':p.toQuote?'بانتظار المزامنة':'غير مرسل'}" onclick="event.stopPropagation();qsToggle('${p.id}')">📤 ${p.toQuote?(bad?'ON ⚠':ok?'ON ✓':'ON …'):'OFF'}</button>`};
 window.qsToggle=id=>{
   const p=D.products.find(x=>x.id===id);if(!p)return;
-  window.QS={...(p.sq||{})};
+  window.QS={...(p.sq||{})};if(!String(QS.group||'').trim()){const g=qsGroupDefault(p.groupId);if(g)QS.group=g}
   openModal(`<div class="mhead"><h3>📤 ${esc(p.name)} — بيانات عروض الأسعار</h3><button class="btn sm" onclick="closeModal()">✕ إغلاق</button></div>
   <p class="note">${p.toQuote?'هذا المنتج مُرسل إلى عروض الأسعار. عدّل بياناته أو أوقف الإرسال.':'أدخل بيانات المنتج لبرنامج العروض ثم احفظ لبدء الإرسال.'} سعر المستهلك: <b>${fmt(num(p.consumer))}</b></p>
   ${qsFields('QS',window.QS)}

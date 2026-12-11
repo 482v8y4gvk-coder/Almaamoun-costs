@@ -2273,16 +2273,39 @@ async function resolveGroup(name,en,sub,subAr){
   }
   return {name:g.name,nameAr:g.nameAr||name||g.name,subs:g.subs||[],subsAr:g.subsAr||[]};
 }
+function sizeW(s){const t=String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.');const m=t.match(/\d+(\.\d+)?/);return m?parseFloat(m[0]):0}
+function variants(p){
+  const q=p.sq||{},code=String(p.code).trim(),cons=num(p.consumer);
+  const sizes=String(q.measurements||'').split(/[,،؛;|\n]|\s\/\s|\s*\/\s*(?=\d)/).map(x=>x.trim()).filter(Boolean),bw=sizeW(q.baseSize);
+  if(sizes.length>1&&bw>0){
+    const rs=String(q.sizeRound==null?'':q.sizeRound).trim(),r=rs===''?1:num(rs),seen=new Set(),out=[];
+    sizes.forEach(s=>{const w=sizeW(s);if(!w)return;let pr=cons*w/bw;if(r>0)pr=Math.round(pr/r)*r;
+      const key=code+'-'+s.replace(/\s+/g,'');if(seen.has(key))return;seen.add(key);out.push({key,meas:[s],cons:pr})});
+    if(out.length)return out;
+  }
+  return [{key:code,meas:null,cons}];
+}
 async function pushOne(p){
-  const key=String(p.code).trim(),ref=sqFs.collection('products').doc(idOf(key)),q=p.sq||{},gr=await resolveGroup(gName(p),(q.group||'').trim(),(q.sub||'').trim(),(q.subAr||'').trim());
+  const q=p.sq||{},gr=await resolveGroup(gName(p),(q.group||'').trim(),(q.sub||'').trim(),(q.subAr||'').trim());
+  const vs=variants(p),keys=vs.map(v=>v.key),code=String(p.code).trim();
+  for(const v of vs)await pushVar(p,v,gr);
+  for(const k of new Set([...(p.qsKeys||[]),...(p.qsKey?[p.qsKey]:[])]))if(!keys.includes(k))await dropOne(p.id,k);
+  await userDoc().collection('products').doc(p.id).update({qsKey:code,qsKeys:keys,qsSig:sigOf(p),qsSent:Object.keys(q).filter(k=>String(q[k]??'').trim()!=='')});
+}
+async function pushVar(p,v,gr){
+  const code0=String(p.code).trim(),key=v.key,ref=sqFs.collection('products').doc(idOf(key)),q=p.sq||{};
+  const oldKey=p.qsKey&&p.qsKey!==code0?p.qsKey+key.slice(code0.length):'';
   await sqFs.runTransaction(async tx=>{
     const snap=await tx.get(ref);let base=null,oldRef=null,oldSnap=null;
-    if(p.qsKey&&p.qsKey!==key){oldRef=sqFs.collection('products').doc(idOf(p.qsKey));oldSnap=await tx.get(oldRef)}
+    if(oldKey&&oldKey!==key){oldRef=sqFs.collection('products').doc(idOf(oldKey));oldSnap=await tx.get(oldRef)}
     if(snap.exists){const d=snap.data();if(d.source!=='costing'||d.costId!==p.id)throw new Error('الكود «'+key+'» مستخدم لصنف آخر في برنامج العروض');base=d}
     else if(oldSnap&&oldSnap.exists&&oldSnap.data().source==='costing'&&oldSnap.data().costId===p.id)base=oldSnap.data();
-    const c=cfg(),cons=num(p.consumer);
+    const c=cfg(),cons=v.cons;
     const has=v=>String(v==null?'':v).trim()!=='';
-    const wp=has(q.wp)?num(q.wp):base?num(base.wholesalePct):num(c.wp),pp=has(q.pp)?num(q.pp):base?num(base.plusPct):num(c.pp),ep=has(q.ep)?num(q.ep):base?num(base.exportPct):num(c.ep);
+    /* حقل كان مُرسلاً ثم أُفرغ في التكاليف ← يُفرغ في برنامج العروض أيضاً */
+    const sent=Array.isArray(p.qsSent)?p.qsSent:[],cleared=k=>sent.includes(k)&&!has(q[k]);
+    const pv=(k,bk,ck)=>has(q[k])?num(q[k]):cleared(k)?0:base?num(base[bk]):num(c[ck]);
+    const wp=pv('wp','wholesalePct','wp'),pp=pv('pp','plusPct','pp'),ep=pv('ep','exportPct','ep');
     const doc={...(base||{name:p.name,contents:'',contentsAr:'',specs:'',specsAr:'',notes:'',notesAr:'',sub:'',measurements:[]}),
       code:key,nameAr:p.name,main:gr.name,mainAr:gr.nameAr,consumer:cons,wholesalePct:wp,plusPct:pp,exportPct:ep,
       wholesale:cons*(1-wp/100),plus:cons*(1-pp/100),export:cons*(1-ep/100),source:'costing',costId:p.id};
@@ -2293,11 +2316,14 @@ async function pushOne(p){
     if(T(q.sub)||T(q.subAr)){doc.sub=T(q.sub)||T(q.subAr);doc.subAr=T(q.subAr)||T(q.sub)}
     else if(doc.sub&&!doc.subAr){const i=(gr.subs||[]).indexOf(doc.sub);if(i>=0&&gr.subsAr[i])doc.subAr=gr.subsAr[i]}
     [['contents','contents'],['contentsAr','contentsAr'],['specs','specs'],['specsAr','specsAr'],['notes','notes'],['notesAr','notesAr']].forEach(([a,b])=>{if(T(q[a]))doc[b]=T(q[a])});
-    if(T(q.measurements))doc.measurements=T(q.measurements).split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
+    if(v.meas)doc.measurements=v.meas;else if(T(q.measurements))doc.measurements=T(q.measurements).split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
+    if(cleared('name'))doc.name=p.name;
+    if((cleared('sub')||cleared('subAr'))&&!T(q.sub)&&!T(q.subAr)){doc.sub='';doc.subAr=''}
+    ['contents','contentsAr','specs','specsAr','notes','notesAr'].forEach(k=>{if(cleared(k))doc[k]=''});
+    if(cleared('measurements'))doc.measurements=[];
     if(oldSnap&&oldSnap.exists&&oldSnap.data().source==='costing'&&oldSnap.data().costId===p.id)tx.delete(oldRef);
     tx.set(ref,doc);
   });
-  await userDoc().collection('products').doc(p.id).update({qsKey:key,qsSig:sigOf(p)});
 }
 async function dropOne(id,key){
   const ref=sqFs.collection('products').doc(idOf(key));
@@ -2317,8 +2343,8 @@ async function run(){
       try{await pushOne(p);n++}catch(e){st.err=(e.message||e)+'';st.skipped.push(p.name)}
     }
     for(const p of prods.filter(x=>!x.toQuote&&x.qsKey)){
-      await dropOne(p.id,p.qsKey);
-      await userDoc().collection('products').doc(p.id).update({qsKey:firebase.firestore.FieldValue.delete(),qsSig:firebase.firestore.FieldValue.delete()});n++;
+      for(const k of new Set([...(p.qsKeys||[]),p.qsKey]))await dropOne(p.id,k);
+      await userDoc().collection('products').doc(p.id).update({qsKey:firebase.firestore.FieldValue.delete(),qsKeys:firebase.firestore.FieldValue.delete(),qsSig:firebase.firestore.FieldValue.delete()});n++;
     }
     st.sent+=n;st.last=Date.now();
     setSt(st.err?'error':'ok',st.err?'تمت المزامنة مع أخطاء':'متصل ومحدَّث'+(n?` — أُرسل ${n}`:''),st.err);
@@ -2331,15 +2357,15 @@ window.qsSyncNow=()=>{force=true;st.err='';run()};
 const _ch=changed;changed=function(){_ch.apply(this,arguments);if(cfg().on&&ready)schedule()};
 const _save=Store.save.bind(Store);
 Store.save=function(col,obj){
-  if(col==='products'){if(obj.qsKey&&D.products.some(x=>x.id!==obj.id&&x.qsKey===obj.qsKey)){delete obj.qsKey;delete obj.qsSig}}
+  if(col==='products'){if(obj.qsKey&&D.products.some(x=>x.id!==obj.id&&x.qsKey===obj.qsKey)){delete obj.qsKey;delete obj.qsKeys;delete obj.qsSig}}
   return _save(col,obj)};
 const _del=Store.del.bind(Store);
 Store.del=function(col,id){
-  if(col==='products'&&USE_FB&&cfg().on){const p=D.products.find(x=>x.id===id);if(p&&p.qsKey){connect().then(()=>dropOne(p.id,p.qsKey)).catch(()=>{})}}
+  if(col==='products'&&USE_FB&&cfg().on){const p=D.products.find(x=>x.id===id);if(p&&p.qsKey){connect().then(async()=>{for(const k of new Set([...(p.qsKeys||[]),p.qsKey]))await dropOne(p.id,k)}).catch(()=>{})}}
   return _del(col,id)};
 
 /* fields shared by the product form and the quick modal */
-const FLD=[['name','الاسم بالإنجليزية'],['group','المجموعة بالإنجليزية'],['subAr','المجموعة الفرعية (عربي)'],['sub','المجموعة الفرعية (إنجليزي)'],['contentsAr','المحتويات (عربي)'],['contents','المحتويات (إنجليزي)'],['specsAr','المواصفات (عربي)'],['specs','المواصفات (إنجليزي)'],['measurements','المقاسات (افصل بينها بفاصلة)'],['notesAr','ملاحظات (عربي)'],['notes','ملاحظات (إنجليزي)']];
+const FLD=[['name','الاسم بالإنجليزية'],['group','المجموعة بالإنجليزية'],['subAr','المجموعة الفرعية (عربي)'],['sub','المجموعة الفرعية (إنجليزي)'],['contentsAr','المحتويات (عربي)'],['contents','المحتويات (إنجليزي)'],['specsAr','المواصفات (عربي)'],['specs','المواصفات (إنجليزي)'],['measurements','المقاسات (افصل بينها بفاصلة، مثال: 90,100,110,120)'],['baseSize','المقاس الأساسي الذي سعر المستهلك محسوب عليه (مثال: 100)'],['sizeRound','تقريب سعر المقاس لأقرب (فارغ = 1، 0 = بلا تقريب)'],['notesAr','ملاحظات (عربي)'],['notes','ملاحظات (إنجليزي)']];
 const PAIRS={subAr:'sub',contentsAr:'contents',specsAr:'specs',notesAr:'notes'};
 const hist=k=>{const seen=new Set(),out=[];[...(D.products||[])].sort((x,y)=>(y.updated||0)-(x.updated||0)).forEach(p=>{const v=String(((p.sq||{})[k])||'').trim();if(v&&!seen.has(v)){seen.add(v);out.push(v)}});return out};
 window.qsGroupDefault=gid=>{const l=[...(D.products||[])].filter(p=>p.groupId===gid&&p.sq&&String(p.sq.group||'').trim()).sort((x,y)=>(y.updated||0)-(x.updated||0));return l.length?String(l[0].sq.group).trim():''};
@@ -2349,13 +2375,59 @@ window.qsPair=(ref,ar,en,el)=>{const o=Function('return '+ref)();o[ar]=el.value;
   if(m&&!String(o[en]||'').trim()){o[en]=m.sq[en];const t=document.getElementById('qsi_'+en);if(t)t.value=m.sq[en]}};
 const PCT=[['wp','خصم الجملة %'],['pp','خصم جملة الجملة %'],['ep','خصم التصدير %']];
 window.qsPctDefault=(gid)=>{const l=[...(D.products||[])].filter(p=>p.sq&&['wp','pp','ep'].some(k=>String(p.sq[k]??'').trim()!=='')).sort((x,y)=>((y.groupId===gid)-(x.groupId===gid))||((y.updated||0)-(x.updated||0)));return l.length?l[0].sq:null};
+/* خانات قابلة للكتابة مع قائمة اختيارات (سهم) — القيم الجديدة تُحفظ كخيارات عند حفظ المنتج */
+const OPT_KEYS=[...PCT.map(x=>x[0]),...FLD.map(x=>x[0]).filter(k=>k!=='name')];
+const optsOf=k=>{const o=S.sqOpts&&S.sqOpts[k];return Array.isArray(o)?o:hist(k)};
+function remember(sq){
+  if(!sq)return;const cur=S.sqOpts||{};const nx={};let ch=!S.sqOpts;
+  OPT_KEYS.forEach(k=>{const base=Array.isArray(cur[k])?[...cur[k]]:hist(k);const v=String(sq[k]??'').trim();
+    if(v&&!base.some(x=>normAr(x)===normAr(v))){base.unshift(v);ch=true}nx[k]=base});
+  if(ch)Store.saveSettings({sqOpts:nx});
+}
+const _save2=Store.save.bind(Store);
+Store.save=function(col,obj){if(col==='products'&&obj&&obj.sq&&!obj._temp)try{remember(obj.sq)}catch(_){}return _save2(col,obj)};
+let FC=null;
+window.fcBox=(key,id,val,on,numeric)=>`<div class="fcb"><input id="${id}" class="fci${numeric?' num':''}" data-k="${key}" ${numeric?'inputmode="decimal"':''} autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(val??'')}" ${on}><button type="button" class="fcbtn" tabindex="-1" aria-label="الخيارات" onmousedown="event.preventDefault()" onclick="fcToggle('${id}')">▾</button><div class="cbl"></div></div>`;
+function fcShow(el,filter){
+  const k=el.dataset.k,f=normAr(filter||'');
+  let items=optsOf(k).filter(v=>!f||normAr(v).includes(f));
+  if(f)items.sort((a,b)=>normAr(b).startsWith(f)-normAr(a).startsWith(f));
+  if(FC&&FC.el!==el)fcClose();
+  FC={el,k,items,hi:-1,nav:false};fcDraw();
+}
+function fcDraw(){
+  const {el,items,hi}=FC;const box=el.parentNode.querySelector('.cbl');
+  box.innerHTML=items.length?items.map((v,i)=>`<div class="cbo ${i===hi?'hi':''}" data-fi="${i}"><span>${esc(v)}</span><em class="fcdel" data-fd="${i}" title="حذف من الخيارات">✕</em></div>`).join(''):'<div class="cbe">لا توجد خيارات محفوظة — اكتب قيمة جديدة وستُحفظ مع المنتج</div>';
+  box.classList.add('open');const h=box.querySelector('.hi');if(h)h.scrollIntoView({block:'nearest'});
+}
+function fcClose(){if(!FC)return;const box=FC.el.parentNode&&FC.el.parentNode.querySelector('.cbl');if(box){box.classList.remove('open');box.innerHTML=''}FC=null}
+function fcPick(v){const el=FC.el;fcClose();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}
+window.fcToggle=id=>{const el=document.getElementById(id);if(!el)return;if(FC&&FC.el===el)return fcClose();el.focus();fcShow(el,'')};
+document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('fci')&&e.isTrusted!==false&&document.activeElement===el)fcShow(el,el.value)});
+document.addEventListener('focusout',e=>{const el=e.target;if(el.classList&&el.classList.contains('fci'))setTimeout(()=>{if(FC&&FC.el===el&&document.activeElement!==el)fcClose()},180)});
+document.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('.fcb .cbl'))e.preventDefault()});
+document.addEventListener('click',e=>{
+  if(!FC)return;const d=e.target.closest&&e.target.closest('.fcdel');
+  if(d){e.stopPropagation();const v=FC.items[+d.dataset.fd];const k=FC.k;if(!confirm(`حذف «${v}» من الخيارات المحفوظة؟`))return;
+    const all={};OPT_KEYS.forEach(x=>all[x]=[...optsOf(x)]);all[k]=all[k].filter(x=>x!==v);Store.saveSettings({sqOpts:all});const el=FC.el;setTimeout(()=>{el.focus();fcShow(el,'')},50);return}
+  const o=e.target.closest&&e.target.closest('.fcb .cbo');if(o){const v=FC.items[+o.dataset.fi];if(v!=null)fcPick(v)}
+});
+document.addEventListener('keydown',e=>{
+  const el=e.target;if(!el.classList||!el.classList.contains('fci'))return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopImmediatePropagation();
+    if(!FC||FC.el!==el){fcShow(el,'');}const n=FC.items.length;if(!n)return;
+    FC.hi=FC.hi<0?(e.key==='ArrowDown'?0:n-1):(FC.hi+(e.key==='ArrowDown'?1:-1)+n)%n;FC.nav=true;fcDraw();return}
+  if(e.key==='Escape'&&FC){e.preventDefault();e.stopImmediatePropagation();fcClose();return}
+  if(e.key==='Enter'&&FC&&FC.el===el){if(FC.nav&&FC.hi>=0)fcPick(FC.items[FC.hi]);else fcClose()} // ثم ينتقل للخانة التالية
+},true);
 window.qsFields=(ref,cur)=>{cur=cur||{};
-  const pct=`<div class="grid3" style="margin-top:10px">${PCT.map(([k,l])=>`<label>${l}<input id="qsi_${k}" class="num" inputmode="decimal" autocomplete="off" value="${esc(cur[k]??'')}" oninput="${ref}.${k}=this.value"></label>`).join('')}</div><p class="note" style="margin:4px 0 0">نسب الخصم من سعر المستهلك لهذا المنتج. الحقل الفارغ يُبقي النسبة الموجودة في برنامج العروض.</p>`;
-  const inp=([k,l])=>{const list=k==='name'?'':` list="qsl_${k}"`;
+  const pct=`<div class="grid3" style="margin-top:10px">${PCT.map(([k,l])=>`<label>${l}${fcBox(k,'qsi_'+k,cur[k],`oninput="${ref}.${k}=this.value"`,true)}</label>`).join('')}</div><p class="note" style="margin:4px 0 0">نسب الخصم من سعر المستهلك لهذا المنتج. مسح نسبة سبق إرسالها يجعلها 0 في برنامج العروض.</p>`;
+  const inp=([k,l])=>{
+    if(k==='name')return `<label>${l}<input id="qsi_name" autocomplete="off" value="${esc(cur[k]||'')}" oninput="${ref}.name=this.value"></label>`;
     const on=PAIRS[k]?`oninput="${ref}.${k}=this.value" onchange="qsPair('${ref}','${k}','${PAIRS[k]}',this)"`:`oninput="${ref}.${k}=this.value"`;
-    return `<label>${l}<input id="qsi_${k}" autocomplete="off"${list} value="${esc(cur[k]||'')}" ${on}></label>`};
-  const dls=FLD.filter(f=>f[0]!=='name').map(([k])=>`<datalist id="qsl_${k}">${hist(k).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
-  return `${pct}<div class="grid2" style="margin-top:10px">${FLD.map(inp).join('')}</div>${dls}<p class="note" style="margin:8px 0 0">كل الحقول اختيارية ما عدا ما تريد تغييره. تُحفظ القيم التي تكتبها (عدا الاسم) وتظهر كاقتراحات في المرات القادمة، واختيار قيمة عربية سبق استخدامها يملأ مقابلها الإنجليزي تلقائيًا. الحقل الفارغ لا يغيّر ما كتبته في برنامج العروض.</p>`};
+    return `<label>${l}${fcBox(k,'qsi_'+k,cur[k]||'',on)}</label>`};
+  return `${pct}<div class="grid2" style="margin-top:10px">${FLD.map(inp).join('')}</div><p class="note" style="margin:8px 0 0">اضغط السهم ▾ لعرض الخيارات، أو اكتب قيمة جديدة. القيم الجديدة (عدا الاسم بالإنجليزية) تُحفظ كخيارات عند حفظ المنتج. اختيار قيمة عربية سبق استخدامها يملأ مقابلها الإنجليزي تلقائيًا. إذا مسحت قيمة سبق إرسالها، تُمسح من برنامج العروض أيضاً (والخصم الممسوح يصبح 0). الحقل الذي لم تكتب فيه شيئاً أبداً لا يغيّر ما هو مكتوب في برنامج العروض.<br>🔢 <b>مقاسات متعددة:</b> اكتب المقاسات (يفصل بينها فاصلة أو /) وحدّد «المقاس الأساسي»، فيُنشأ كل مقاس تلقائيًا في برنامج العروض بسعر = سعر المستهلك × (العرض ÷ الأساسي). الطول لا يغيّر السعر، ويتبع أي تغيير في سعر المستهلك.</p>`};
+const css2=document.createElement('style');css2.textContent='.fcb{position:relative}.fcb>input{padding-left:36px!important}.fcbtn{position:absolute;left:3px;bottom:5px;width:30px;height:32px;border:none;border-radius:8px;background:transparent;color:#64748b;cursor:pointer;font-size:15px}.fcbtn:hover{background:#eef2f7}.fcdel{font-style:normal;margin-inline-start:auto;color:#c13d45;opacity:.55;padding:0 4px;font-size:12px}.fcdel:hover{opacity:1}';document.head.appendChild(css2);
 window.qsSwitch=p=>{
   if(!cfg().on)return `<button class="qsw ${p.toQuote?'on':''}" onclick="event.stopPropagation();qsToggle('${p.id}')">📤 ${p.toQuote?'ON':'OFF'}</button>`;
   const bad=p.toQuote&&(!String(p.code||'').trim()||num(p.consumer)<=0),ok=p.toQuote&&p.qsSig&&p.qsSig===sigOf(p);

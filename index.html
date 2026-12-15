@@ -667,9 +667,26 @@ function delGroup(col,id){
 }
 
 /* ---------- المواد الأولية ---------- */
+function altCmp(m){
+  if(!m||m.type!=='sup'||!(m.alts||[]).length)return null;
+  const pr=a=>supItem(a.supId,a.itemId)?applyWaste(m,supBase(a))*simMatF(m):NaN;
+  const cur=pr(m);const L=m.alts.map(a=>({a,p:pr(a)})).filter(x=>isFinite(x.p)&&x.p>0);
+  if(!L.length||!(cur>0))return {n:m.alts.length,none:true};
+  const best=L.reduce((a,b)=>b.p<a.p?b:a);return {n:m.alts.length,a:best.a,p:best.p,cur,dif:(best.p-cur)/cur*100,save:cur-best.p};
+}
 function matBadge(m){
-  const ch=m.type==='sup'?cheapest(m):null;const alt=ch&&ch.idx>0?`<span class="badge okb">💡 ${esc(supOf(ch.a.supId)?.name||'')} أرخص ${fmtP(ch.save,1)}</span> `:'';
+  const c=altCmp(m);let alt='';
+  if(c){const nm=c.a?esc(supOf(c.a.supId)?.name||''):'';
+    alt=c.none?`<span class="badge">🔁 ${c.n} بديل (بدون سعر)</span> `
+      :c.dif<-1e-9?`<span class="badge okb">💡 ${nm} أرخص ${fmtP(-c.dif,1)} (${fmt(c.p)})</span> `
+      :Math.abs(c.dif)<1e-9?`<span class="badge">🔁 ${nm} بنفس السعر</span> `
+      :`<span class="badge">🔁 الحالي الأرخص · ${nm} أغلى ${fmtP(c.dif,1)} (${fmt(c.p)})</span> `}
   return alt+matBadge0(m);
+}
+/* توفير ممكن في منتج من الموردين البدلاء (شامل أجور التصنيع) */
+function prodAltSave(p){
+  let t=0;for(const l of p.lines||[]){if(l.kind==='manual')continue;const c=altCmp(getMat(l.mat));if(c&&c.save>0){const q=lineQty(l);if(isFinite(q))t+=c.save*q}}
+  return t*(1+num(p.labor)/100);
 }
 function matBadge0(m){
   if(m.type==='mix'){const n=(m.parts||[]).length;return `<span class="badge pct">🧩 من ${n} مواد أولية${(num(m.div)||1)!==1?' ÷ '+num(m.div):''}</span>`}
@@ -836,7 +853,7 @@ V.cost=()=>{
       list.length?list.map(p=>{if(prEdit)return prRow(p,ql);const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=+pieceCount(p).toFixed(2);return `<div class="row prow" onclick="editProd('${p.id}')">
         <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b>
         ${fa?`<span class="badge pct" style="margin-bottom:3px">${esc(FIL_F[FIL.f][0])}: ${filShow(p)}</span><br>`:''}<small>${ql||fa||qsF!=='all'?esc(pg?.name||'')+' · ':''}${pcs?pcs+' قطعة: '+piecesText(p):'بدون قياسات'} · ${esc(discOf(p).name)}</small>
-        ${s==='low'?' <span class="badge low">أقل من الحد</span>':s==='np'?' <span class="badge np">بدون سعر</span>':''}${typeof qsSwitch==='function'?qsSwitch(p):''}</div>
+        ${s==='low'?' <span class="badge low">أقل من الحد</span>':s==='np'?' <span class="badge np">بدون سعر</span>':''}${(()=>{const v=prodAltSave(p);return v>0.005?` <span class="badge okb" title="لو اعتمدت الموردين البدلاء الأرخص">💡 توفير ممكن ${fmt(v)}</span>`:''})()}${typeof qsSwitch==='function'?qsSwitch(p):''}</div>
         <div class="pstats"><div><small>التكلفة</small>${fmt(c.cost)}</div><div><small>المستهلك</small>${fmt(c.consumer)}</div>
         <div><small>جملة الجملة</small>${fmt(c.whole)}</div><div class="${s==='low'?'badc':s==='ok'?'okc':''}"><small>الربح</small>${s==='np'?'—':fmtP(c.pct)}</div></div></div>`}).join(''):'<div class="empty">لا توجد منتجات</div>'}
   </div></div>`;
@@ -923,7 +940,8 @@ function upd(){
   if(!E||!$('#sum'))return;
   if(E._temp){saveScratch();tempCompare()}
   E.lines.forEach((l,i)=>{const v=lineVal(l);const el=$('#lt'+i);const qi=$('#lq'+i);if(qi)qi.classList.toggle('bad',v.bad);
-    if(el)el.innerHTML=v.bad?'<b class="badc">معادلة خاطئة</b>':`<b>${fmt(v.total)}</b><small>${+v.qty.toFixed(4)} × ${fmt(v.unit)}</small>`});
+    const ac=l.kind==='manual'?null:altCmp(getMat(l.mat));const ah=ac&&!ac.none&&ac.save>1e-9?`<small style="color:var(--ok,#16a34a);direction:rtl;white-space:normal" title="مورد بديل أرخص">💡 ${esc(supOf(ac.a.supId)?.name||'')}: ${fmt(ac.p)} (توفير ${fmt(ac.save*(v.bad?0:v.qty))})</small>`:'';
+    if(el)el.innerHTML=v.bad?'<b class="badc">معادلة خاطئة</b>':`<b>${fmt(v.total)}</b><small>${+v.qty.toFixed(4)} × ${fmt(v.unit)}</small>${ah}`});
   const c=calc(E);const g=pgOf(E.groupId);const min=g?num(g.minProfit):0;
   const low=c.consumer>0&&c.pct<min;
   $('#sum').innerHTML=`

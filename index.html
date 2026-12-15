@@ -25,7 +25,7 @@ html,body{margin:0}
 body{font-family:Tajawal,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);-webkit-text-size-adjust:100%}
 button,input,select{font-family:inherit;font-size:16px}
 /* sidebar */
-.side{position:fixed;top:0;bottom:0;right:0;width:230px;background:linear-gradient(180deg,#1e3a5f,#142b47);color:#fff;display:flex;flex-direction:column;padding:22px 14px;z-index:20}
+.side{position:fixed;top:0;height:100vh;height:var(--vvh,100dvh);right:0;width:230px;background:linear-gradient(180deg,#1e3a5f,#142b47);color:#fff;display:flex;flex-direction:column;padding:22px 14px;z-index:20}
 .brand{font-weight:800;font-size:21px;margin:2px 10px 26px;display:flex;align-items:center;gap:8px}
 .brand i{width:34px;height:34px;border-radius:10px;background:var(--acc);display:grid;place-items:center;font-style:normal;color:#1e3a5f}
 .nav a{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:11px;color:#cbd5e1;cursor:pointer;margin-bottom:4px;font-weight:500;user-select:none}
@@ -94,7 +94,7 @@ h1{font-size:25px;margin:0}
 .empty{text-align:center;color:var(--mut);padding:34px 10px}
 .empty b{display:block;color:var(--txt);margin-bottom:6px;font-size:17px}
 /* modal */
-#modal{position:fixed;top:0;bottom:0;left:0;right:230px;background:var(--bg);display:none;z-index:50;overflow:auto;-webkit-overflow-scrolling:touch}
+#modal{position:fixed;top:0;height:100vh;height:var(--vvh,100dvh);left:0;right:230px;overscroll-behavior:contain;background:var(--bg);display:none;z-index:50;overflow:auto;-webkit-overflow-scrolling:touch}
 #modal.open{display:block}
 .mbox{background:#fff;border-radius:var(--r);padding:24px;margin:28px;max-width:1320px;min-height:calc(100% - 56px);box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .mbox h3{margin:0 0 18px;font-size:24px}
@@ -2169,8 +2169,22 @@ function addUnit(n){n=String(n).trim();if(!n)return null;if(!S.units.includes(n)
 function delUnit(u){const n=D.materials.filter(m=>m.unit===u).length;if(n&&!confirm(`الوحدة مستخدمة في ${n} مادة. حذفها من القائمة فقط؟`))return;Store.saveSettings({units:S.units.filter(x=>x!==u)})}
 
 /* ---------- نافذة ---------- */
-function openModal(html,wide){const m=$('#modal');m.innerHTML=`<div class="mbox ${wide?'wide':''}"><div class="mform">${html}</div></div>`;m.classList.add('open');m.scrollTop=0;document.body.style.overflow='hidden'}
-function closeModal(){const m=$('#modal');m.classList.remove('open');m.innerHTML='';document.body.style.overflow=''}
+/* قفل الصفحة الخلفية أثناء فتح الشاشة (سفاري الآيفون/الآيباد يتجاهل overflow:hidden) */
+let lockY=null;
+function lockBody(){if(lockY!=null)return;lockY=window.scrollY;const b=document.body.style;b.position='fixed';b.top=(-lockY)+'px';b.left='0';b.right='0';b.overflow='hidden'}
+function unlockBody(){if(lockY==null)return;const b=document.body.style;b.position='';b.top='';b.left='';b.right='';b.overflow='';const y=lockY;lockY=null;window.scrollTo(0,y)}
+function openModal(html,wide){const m=$('#modal');m.innerHTML=`<div class="mbox ${wide?'wide':''}"><div class="mform">${html}</div></div>`;m.classList.add('open');m.scrollTop=0;lockBody();vvFix()}
+function closeModal(){const m=$('#modal');m.classList.remove('open');m.innerHTML='';unlockBody();vvFix()}
+/* بعد إغلاق لوحة المفاتيح يبقى سفاري أحياناً بارتفاع نصف الشاشة للعناصر الثابتة: نعيد ضبطه */
+function vvFix(){
+  const h=Math.round(window.visualViewport&&!document.activeElement?.matches?.('input,textarea,select,[contenteditable]')?Math.max(visualViewport.height,window.innerHeight):window.innerHeight);
+  document.documentElement.style.setProperty('--vvh',h+'px');
+  ['#modal','.side'].forEach(sel=>{const el=document.querySelector(sel);if(!el)return;const d=el.style.transform;el.style.transform='translateZ(0)';void el.offsetHeight;el.style.transform=d});
+}
+window.addEventListener('resize',vvFix);window.addEventListener('orientationchange',()=>setTimeout(vvFix,300));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{clearTimeout(vvFix.t);vvFix.t=setTimeout(vvFix,120)});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement||!document.activeElement.matches('input,textarea,select')){vvFix();if(lockY==null)window.scrollTo(window.scrollX,window.scrollY)}},350));
+window.addEventListener('pageshow',vvFix);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(vvFix,100)});
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cbOpen&&$('#modal').classList.contains('open')&&!E)closeModal()});
 
@@ -2241,6 +2255,7 @@ function doSignup(){$('#a_err').textContent='';firebase.auth().createUserWithEma
 /* ---------- تشغيل ---------- */
 buildNav();
 applyIcon();
+vvFix();
 if(USE_FB){
   firebase.initializeApp(firebaseConfig);
   fs=firebase.firestore();

@@ -281,6 +281,12 @@ table.bt{width:100%;border-collapse:collapse;font-size:14px}
   table.cmpt{min-width:0!important;font-size:11px}
   .cmpt td:first-child,.cmpt th:first-child{position:static}
 }
+.filbar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 10px;border:1px dashed var(--bd);border-radius:12px;margin:0 0 8px}
+.filbar.on{border-style:solid;border-color:var(--pri2);background:#eff6ff}
+.filbar .fl{font-weight:800;font-size:14px}
+.filbar select,.filbar input.num{padding:7px 8px;border:1px solid var(--bd);border-radius:9px;background:#fff;font-size:14px}
+.filbar input.num{width:90px}
+.filbar label{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--txt);font-weight:600}
 .boxt{font-weight:800;font-size:15px;margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
 .pc{display:grid;grid-template-columns:70px 1fr 1fr 40px;gap:8px;padding:6px 0}
 .pc.ph2{font-size:13px;color:var(--mut);font-weight:700;padding:4px 0 0}
@@ -770,12 +776,13 @@ V.cost=()=>{
   if(!gs.find(g=>g.id===selPG))selPG=gs[0]?.id||null;
   const g=gs.find(x=>x.id===selPG);
   const ql=q.trim().toLowerCase();
-  const list=sortList('prod',(ql?D.products.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):qsF!=='all'?D.products:D.products.filter(p=>p.groupId===selPG)).filter(p=>qsF==='all'||(qsF==='on')===!!p.toQuote),prodSortVal);
+  const fa=filOn();
+  const list=sortList('prod',(ql?D.products.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):fa?(FIL.grp?D.products.filter(p=>p.groupId===selPG):D.products):qsF!=='all'?D.products:D.products.filter(p=>p.groupId===selPG)).filter(p=>qsF==='all'||(qsF==='on')===!!p.toQuote).filter(filPass),prodSortVal);
   return `<div class="top"><div><h1>التكاليف</h1><p>تكلفة كل منتج وسعره وربحه</p></div>${xlBtns('cost')}</div>
   <div class="split">${groupsPanel('prodGroups',gs,selPG,id=>D.products.filter(p=>p.groupId===id).length,'selPG')}
   <div class="panel">
-    <div class="ph"><h2>${ql?'نتائج البحث':qsF==='on'?'المنتجات المُرسلة إلى العروض':qsF==='off'?'المنتجات غير المُرسلة إلى العروض':esc(g?.name||'—')}${g&&!ql&&qsF==='all'?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
-      ${g&&!ql&&qsF==='all'?`<button class="btn sm" onclick="editGroup('prodGroups','${g.id}')">تعديل المجموعة</button>`:''}
+    <div class="ph"><h2>${fa&&!ql?`نتائج الفلتر <small>${esc(filDesc())}${FIL.grp?' — في «'+esc(g?.name||'')+'»':' — كل المجموعات'} · ${list.length} منتج</small>`:ql?'نتائج البحث':qsF==='on'?'المنتجات المُرسلة إلى العروض':qsF==='off'?'المنتجات غير المُرسلة إلى العروض':esc(g?.name||'—')}${g&&!ql&&!fa&&qsF==='all'?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
+      ${g&&!ql&&!fa&&qsF==='all'?`<button class="btn sm" onclick="editGroup('prodGroups','${g.id}')">تعديل المجموعة</button>`:''}
       ${prEdit?`<span class="note" style="margin:0">تم تعديل <b id="prcount">${prChanged()}</b> منتج</span>
       <button class="btn sm" onclick="cancelProdPrices()">إلغاء</button>
       <button class="btn sm pri" data-save onclick="saveProdPrices()">💾 حفظ الأسعار${kb('save')}</button>`
@@ -790,11 +797,11 @@ V.cost=()=>{
       <button class="btn" onclick="prDisc()">تطبيق الخصم</button>
       <button class="btn" onclick="prFixLow()">رفع المنتجات تحت الحد إلى الحد الأدنى</button>
      </div></div>`:''}
-    ${typeof qsChips==='function'?qsChips():''}${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
+    ${typeof qsChips==='function'?qsChips():''}${filBar()}${searchBox('🔍 بحث بالاسم أو الكود أو امسح الباركود…')}
     ${!gs.length?'<div class="empty"><b>ابدأ بإضافة مجموعة</b>مثال: لحافات، ملايات</div>':
       list.length?list.map(p=>{if(prEdit)return prRow(p,ql);const c=calc(p),s=status(p,c);const pg=pgOf(p.groupId);const pcs=+pieceCount(p).toFixed(2);return `<div class="row prow" onclick="editProd('${p.id}')">
         <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b>
-        <small>${ql||qsF!=='all'?esc(pg?.name||'')+' · ':''}${pcs?pcs+' قطعة: '+piecesText(p):'بدون قياسات'} · ${esc(discOf(p).name)}</small>
+        ${fa?`<span class="badge pct" style="margin-bottom:3px">${esc(FIL_F[FIL.f][0])}: ${filShow(p)}</span><br>`:''}<small>${ql||fa||qsF!=='all'?esc(pg?.name||'')+' · ':''}${pcs?pcs+' قطعة: '+piecesText(p):'بدون قياسات'} · ${esc(discOf(p).name)}</small>
         ${s==='low'?' <span class="badge low">أقل من الحد</span>':s==='np'?' <span class="badge np">بدون سعر</span>':''}${typeof qsSwitch==='function'?qsSwitch(p):''}</div>
         <div class="pstats"><div><small>التكلفة</small>${fmt(c.cost)}</div><div><small>المستهلك</small>${fmt(c.consumer)}</div>
         <div><small>جملة الجملة</small>${fmt(c.whole)}</div><div class="${s==='low'?'badc':s==='ok'?'okc':''}"><small>الربح</small>${s==='np'?'—':fmtP(c.pct)}</div></div></div>`}).join(''):'<div class="empty">لا توجد منتجات</div>'}
@@ -1088,6 +1095,27 @@ function undoBulk(){
   let u=null;try{u=JSON.parse(localStorage.getItem(BULK_UNDO))}catch(_){}if(!u)return;
   if(!confirm(`التراجع عن «${u.desc}» وإرجاع ${u.items.length} منتج كما كانت قبل التعديل؟\nأي تغيير آخر حصل على هذه المنتجات بعد ذلك سيُلغى أيضاً.`))return;
   u.items.forEach(p=>{if(D.products.some(x=>x.id===p.id))Store.save('products',p)});localStorage.removeItem(BULK_UNDO);closeModal();toast('تم التراجع');
+}
+
+/* ---------- فلتر متقدم لصفحة التكاليف ---------- */
+const FIL_F={labor:['أجور التصنيع %',p=>num(p.labor),true],transport:['أجور النقل',p=>num(p.transport)],pct:['نسبة الربح %',p=>{const c=calc(p);return c.consumer>0?c.pct:NaN},true],
+  cost:['التكلفة',p=>calc(p).cost],mat:['مجموع المواد',p=>calc(p).mat],consumer:['سعر المستهلك',p=>num(p.consumer)],whole:['سعر جملة الجملة',p=>calc(p).whole]};
+const FIL_O={lt:'أقل من',le:'أقل من أو يساوي',gt:'أكبر من',ge:'أكبر من أو يساوي',eq:'يساوي',ne:'لا يساوي'};
+let FIL={f:'labor',op:'lt',v:'',grp:false};try{FIL={...FIL,...JSON.parse(localStorage.getItem('costing_fil_v1'))}}catch(_){}
+const filOn=()=>String(FIL.v).trim()!==''&&!!FIL_F[FIL.f];
+function filSet(k,v){FIL[k]=v;try{localStorage.setItem('costing_fil_v1',JSON.stringify(FIL))}catch(_){}render()}
+function filPass(p){if(!filOn())return true;const x=FIL_F[FIL.f][1](p),v=num(FIL.v);if(!isFinite(x))return false;const e=1e-9;
+  return {lt:x<v-e,le:x<=v+e,gt:x>v+e,ge:x>=v-e,eq:Math.abs(x-v)<=e,ne:Math.abs(x-v)>e}[FIL.op]}
+const filShow=p=>{const x=FIL_F[FIL.f][1](p);return !isFinite(x)?'—':FIL_F[FIL.f][2]?fmtP(x,4):fmt(x)};
+const filDesc=()=>`${FIL_F[FIL.f][0]} ${FIL_O[FIL.op]} ${FIL.v}`;
+function filBar(){
+  const on=filOn();
+  return `<div class="filbar ${on?'on':''}"><span class="fl">🔎 فلتر</span>
+   <select onchange="filSet('f',this.value)">${Object.entries(FIL_F).map(([k,[l]])=>`<option value="${k}" ${FIL.f===k?'selected':''}>${l}</option>`).join('')}</select>
+   <select onchange="filSet('op',this.value)">${Object.entries(FIL_O).map(([k,l])=>`<option value="${k}" ${FIL.op===k?'selected':''}>${l}</option>`).join('')}</select>
+   <input id="filv" class="num" inputmode="decimal" autocomplete="off" placeholder="القيمة" value="${esc(FIL.v)}" onchange="filSet('v',this.value)">
+   <label><input type="checkbox" ${FIL.grp?'checked':''} onchange="filSet('grp',this.checked)"> المجموعة الحالية فقط</label>
+   ${on?`<button class="btn sm" onclick="filSet('v','')">✕ إلغاء الفلتر</button>`:''}</div>`;
 }
 
 /* ---------- تغيير أسعار المنتجات بسرعة ---------- */

@@ -2562,8 +2562,8 @@ const cfg=()=>S.sq||{};
 const gName=p=>String((pgOf(p.groupId)||{}).name||'').trim();
 const normSq=q=>{const o={};Object.keys(q||{}).sort().forEach(k=>{const v=String(q[k]??'').trim();if(v!=='')o[k]=v});return o};
 /* EX WORK: (cost - transport)/cost, so SQ can re-derive every price at the same profit % without transport */
-const exwOf=p=>{try{const c=calc(p);return c.transport>0&&c.cost>c.transport?Math.round((c.cost-c.transport)/c.cost*1e6)/1e6:1}catch(e){return 1}};
-const costOf=p=>{try{return Math.round(calc(p).cost*10000)/10000}catch(e){return 0}};
+const exwOf=p=>{try{const c=withSim(null,()=>calc(p));return c.transport>0&&c.cost>c.transport?Math.round((c.cost-c.transport)/c.cost*1e6)/1e6:1}catch(e){return 1}};
+const costOf=p=>{try{return Math.round(withSim(null,()=>calc(p)).cost*10000)/10000}catch(e){return 0}};
 const sigOf=p=>JSON.stringify([String(p.code||'').trim(),String(p.name||'').trim(),gName(p),num(p.consumer),normSq(p.sq),exwOf(p),costOf(p),S.base==='sale'?'sale':'cost',3]);
 const failSig=new Map(),failMsg=new Map();
 const failTxt=()=>{const ids=[...failSig.keys()].filter(id=>{const p=(D.products||[]).find(x=>x.id===id);return p&&p.toQuote&&failSig.get(id)===sigOf(p)});return ids.length?`لم يُرسل ${ids.length} منتج: `+ids.slice(0,4).map(id=>failMsg.get(id)).join(' — '):''};
@@ -2635,7 +2635,8 @@ function batcher(db){let b=db.batch(),n=0;const done=[];
 async function saveMeta(ups){for(let i=0;i<ups.length;i+=450){const b=fs.batch();ups.slice(i,i+450).forEach(([id,o])=>b.update(userDoc().collection('products').doc(id),o));await b.commit()}}
 async function dropOne(id,key){
   const ref=sqFs.collection('products').doc(idOf(key));
-  await sqFs.runTransaction(async tx=>{const s=await tx.get(ref);if(s.exists&&s.data().source==='costing'&&s.data().costId===id){tx.delete(ref);tx.delete(sqFs.collection('costs').doc(idOf(key)))}});
+  await sqFs.runTransaction(async tx=>{const s=await tx.get(ref);if(s.exists&&s.data().source==='costing'&&s.data().costId===id){tx.delete(ref)}});
+  sqFs.collection('costs').doc(idOf(key)).delete().catch(()=>{});
 }
 async function run(){
   if(busy){again=true;return}
@@ -2662,7 +2663,7 @@ async function run(){
     const P=new Map();
     if(need.size>60){const pq=await sqFs.collection('products').get();pq.docs.forEach(d=>P.set(d.id,d.data()))}
     else{const ids=[...need];const snaps=await Promise.all(ids.map(id=>sqFs.collection('products').doc(id).get()));snaps.forEach((d,k)=>{if(d.exists)P.set(ids[k],d.data())})}
-    const W=batcher(sqFs),meta=[];let n=0,i=0;
+    const W=batcher(sqFs),meta=[],CS=[];let n=0,i=0;
     const grp=async(name,en,sub,subAr)=>{
       let g=(name&&G.find(x=>x.data.nameAr===name))||G.find(x=>x.id===idOf(en||name));
       if(!g){const nm=en||name;g={id:idOf(nm),ref:sqFs.collection('groups').doc(idOf(nm)),data:{name:nm,nameAr:name||nm,subs:[],subsAr:[]}};G.push(g);await W.set(g.ref,g.data)}
@@ -2683,24 +2684,28 @@ async function run(){
           const doc=buildDoc(p,v,gr,base);await W.set(sqFs.collection('products').doc(id),doc);P.set(id,doc);
           /* التكلفة (مجموعة costs للمدير فقط) ليعرض برنامج العروض نسبة الربح */
           const ratio=num(p.consumer)>0?v.cons/num(p.consumer):1;
-          await W.set(sqFs.collection('costs').doc(id),{code:v.key,cost:Math.round(costOf(p)*ratio*10000)/10000,base:S.base==='sale'?'sale':'cost',source:'costing',costId:p.id});
+          CS.push(['set',sqFs.collection('costs').doc(id),{code:v.key,cost:Math.round(costOf(p)*ratio*10000)/10000,base:S.base==='sale'?'sale':'cost',source:'costing',costId:p.id}]);
         }
         const old=new Set([...(p.qsKeys||[]),...(p.qsKey?[p.qsKey]:[])]);
         if(p.qsKey&&p.qsKey!==code)vs.forEach(v=>old.add(p.qsKey+v.key.slice(code.length)));
-        for(const k of old)if(!keys.includes(k)&&mine(idOf(k),p.id)){await W.del(sqFs.collection('products').doc(idOf(k)));await W.del(sqFs.collection('costs').doc(idOf(k)));P.delete(idOf(k))}
+        for(const k of old)if(!keys.includes(k)&&mine(idOf(k),p.id)){await W.del(sqFs.collection('products').doc(idOf(k)));CS.push(['del',sqFs.collection('costs').doc(idOf(k))]);P.delete(idOf(k))}
         meta.push([p.id,{qsKey:code,qsKeys:keys,qsSig:sigOf(p),qsSent:Object.keys(q).filter(k=>String(q[k]??'').trim()!=='')}]);n++;
       }catch(e){st.skipped.push(p.name);failSig.set(p.id,sigOf(p));failMsg.set(p.id,(p.name||p.code)+': '+(e.message||e))}
       if(++i%10===0)setSt('busy',`جارٍ المزامنة… ${i} / ${todo.length+drop.length}`);
     }
     for(const p of drop){
-      for(const k of new Set([...(p.qsKeys||[]),p.qsKey]))if(mine(idOf(k),p.id)){await W.del(sqFs.collection('products').doc(idOf(k)));await W.del(sqFs.collection('costs').doc(idOf(k)));P.delete(idOf(k))}
+      for(const k of new Set([...(p.qsKeys||[]),p.qsKey]))if(mine(idOf(k),p.id)){await W.del(sqFs.collection('products').doc(idOf(k)));CS.push(['del',sqFs.collection('costs').doc(idOf(k))]);P.delete(idOf(k))}
       meta.push([p.id,{qsKey:firebase.firestore.FieldValue.delete(),qsKeys:firebase.firestore.FieldValue.delete(),qsSig:firebase.firestore.FieldValue.delete()}]);n++;i++;
     }
     setSt('busy','جارٍ الحفظ…');
     await W.flush();          // أولاً برنامج العروض
     await saveMeta(meta);     // ثم تعليم المنتجات كمُزامنة
+    /* التكاليف في دفعة منفصلة: لو قواعد costs غير منشورة لا تتعطل الأسعار ومعامل EX WORK */
+    let costErr='';
+    try{for(let j=0;j<CS.length;j+=400){const b=sqFs.batch();CS.slice(j,j+400).forEach(o=>o[0]==='set'?b.set(o[1],o[2]):b.delete(o[1]));await b.commit()}}
+    catch(e){costErr='تمت مزامنة الأسعار ومعامل EX WORK، لكن تعذّرت كتابة التكاليف (نسبة الربح): انشر قواعد Firestore الجديدة (firestore.rules) في برنامج العروض.'}
     st.sent+=n;st.last=Date.now();
-    const er=failTxt();setSt(er?'error':'ok',er?'تمت المزامنة مع أخطاء':'متصل ومحدَّث'+(n?` — أُرسل ${n}`:''),er);
+    const er=[failTxt(),costErr].filter(Boolean).join(' | ');setSt(er?'error':'ok',er?'تمت المزامنة مع أخطاء':'متصل ومحدَّث'+(n?` — أُرسل ${n}`:''),er);
   }catch(e){setSt(e.message==='off'?'off':'error',e.message==='off'?'غير مفعّل':'خطأ في المزامنة',e.message==='off'?'':String(e.message||e))}
   finally{busy=false;if(again){again=false;schedule()}}
 }

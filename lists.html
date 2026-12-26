@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="lists-icon.png">
 <link rel="apple-touch-icon" href="lists-icon.png">
-<meta name="theme-color" content="#016e8f">
+<meta name="theme-color" content="#f2f4f8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="الأسعار">
 <script src="lists-cloud.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Tajawal:wght@400;500;700;800&display=swap">
 <style>
 :root{color-scheme:light dark;--brand:#27348b;--hot:#e2452f;--bg:light-dark(#fff,#14141b);--ink:light-dark(#17172a,#f1f0f5);--dim:light-dark(#5d5d70,#aaa9b8);--line:light-dark(#dddde6,#34343f);--soft:light-dark(#f4f3f7,#1f1f29);--link:light-dark(var(--brand),color-mix(in oklab,var(--brand) 45%,#fff));--tint:light-dark(color-mix(in oklab,var(--brand) 9%,#fff),color-mix(in oklab,var(--brand) 35%,#14141b))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -97,6 +97,49 @@ dialog .end{order:-1;position:sticky;top:0;z-index:3;background:var(--bg);paddin
 </style>
 <main class="wrap" id="view"><p class="empty dim">جاري تحميل القوائم…</p></main>
 </div><nav id="nav" aria-label="الصفحات"></nav></div>
+<style>
+/* نفس ألوان وشكل برنامج التكاليف */
+:root,:root[data-theme]{color-scheme:light;--brand:#1e3a5f;--hot:#dc2626;--bg:#f2f4f8;--ink:#1f2937;--dim:#6b7280;--line:#e5e7eb;--soft:#fff;--link:#1e3a5f;--tint:#e6edf7;--acc:#e8a33d}
+body{font-family:Tajawal,system-ui,-apple-system,sans-serif}h1,h2,h3,details.card>summary{font-family:Tajawal,system-ui,sans-serif;font-weight:800}
+#shell{background:var(--bg)}
+:focus-visible{outline-color:#2d5a8e}
+button,.btn{font-weight:700}
+.btn,.menu button{border:1px solid var(--line)}
+.pri,.menu .pri{border:1px solid var(--brand)}
+input:not([type=checkbox]):not([type=color]),select,textarea,.card input:not([type=checkbox]),.card select{background:#fff}
+input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{border-color:#2d5a8e;outline:none}
+input.price[readonly],#mprice[readonly]{background:var(--tint)}
+.card,.cl{border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}.card .card{border:1px solid var(--line);box-shadow:none}
+.card>.btn,.card .btn{background:#fff!important}
+.it,.so,.lr{background:#fff;padding-inline:12px;border-color:#f0f2f5}
+.gh{border-radius:11px;background:var(--tint)}
+.chips button{border:1px solid var(--line);border-radius:10px;min-height:40px}
+.seg,.bar .seg{background:#e9edf3;border-radius:11px}.seg button[aria-pressed=true]{background:#fff;color:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.chain b{border:1px solid var(--line)}
+.fab{background:var(--acc);color:#1e293b;border-radius:14px;box-shadow:0 3px 12px rgba(0,0,0,.16)}
+#toast{background:#1e293b;color:#fff}
+header,header .wrap{background:var(--bg);color:var(--ink)}
+#cos{background:#e9edf3;border-radius:11px;max-width:none}#cos button{color:var(--dim)}#cos button[aria-pressed=true]{color:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+#net{background:#fee2e2;color:#991b1b}
+dialog{background:#fff}
+@media(min-width:900px){
+#shell{grid-template-columns:230px minmax(0,1fr)}
+nav{background:linear-gradient(180deg,#1e3a5f,#142b47);border:0;padding:22px 14px}
+nav button{color:#cbd5e1;font-weight:500;border-radius:11px;min-height:46px}nav button[aria-current=page]{background:rgba(255,255,255,.14);color:#fff}
+header h1{font-size:25px}#cos{max-width:420px}.fab{inset-inline-start:254px}
+}
+/* جوا برنامج التكاليف: القائمة الجانبية للتكاليف، وصفحات القوائم أزرار فوق */
+html.emb #shell{grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding-top:0}
+html.emb nav{grid-area:1/1;display:flex;flex-direction:row;gap:6px;overflow-x:auto;scrollbar-width:none;background:var(--bg);border:0;border-bottom:1px solid var(--line);padding:10px 16px}
+html.emb nav::-webkit-scrollbar{display:none}
+html.emb nav button{display:block;flex:none;width:auto;min-height:40px;padding:0 14px;font-size:15px;font-weight:700;white-space:nowrap;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+html.emb nav button[aria-current=page]{background:var(--brand);border-color:var(--brand);color:#fff}
+html.emb nav svg,html.emb header h1,html.emb [data-a=signout]{display:none}
+html.emb #sc{grid-area:2/1}
+html.emb #cos{max-width:420px;margin:0}
+html.emb .fab{bottom:20px;inset-inline-start:16px}
+@media(min-width:900px){html.emb .wrap{padding-inline:28px;max-width:1320px}html.emb nav{padding:18px 28px 10px}html.emb .bar{margin-inline:-28px;padding-inline:28px}html.emb .fab{inset-inline-start:28px}}
+</style>
 <dialog id="dlg"></dialog>
 <dialog id="vw" aria-label="معاينة القائمة"></dialog>
 <div id="toast" role="status" popover="manual" hidden></div>
@@ -104,6 +147,7 @@ dialog .end{order:-1;position:sticky;top:0;z-index:3;background:var(--bg);paddin
 <script>
 {
 /* ---------- أدوات صغيرة ---------- */
+const EMB=window.parent!==window;if(EMB){document.documentElement.classList.add('emb');addEventListener('focusout',()=>setTimeout(()=>{try{if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))parent.scrollTo(0,0)}catch{}},300))}
 const $=s=>document.querySelector(s),SC=document.getElementById('sc');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const isO=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -148,7 +192,7 @@ async function flush(path){
 async function drop(path){if(RO())return;const[c,id]=path.split('/');delete S[c][id];delete pend[path];
   if(local)try{localStorage.setItem('pricelists',JSON.stringify(S))}catch{}
   else if(known[path])try{await db.doc(path).delete();delete known[path]}catch{toast('تعذّر الحذف، جرّب مرة ثانية')}}
-async function boot(){const role=()=>{const a=$('#cost');if(a)a.hidden=window.plRole!=='owner'};
+async function boot(){const role=()=>{if(window.plRole==='owner'&&!EMB)location.replace('./index.html#lists')};
   const c=window.claude;db=window.plBackend?await window.plBackend($('#view')):c?.use?await c.use('db'):null;dl=c?.use?await c.use('downloads'):null;
   if(!db){local=true;try{Object.assign(S,JSON.parse(localStorage.getItem('pricelists')||'{}'))}catch{}COLL.forEach(k=>go[k]());loaded=true;return render()}
   role();const got=new Set,late=setTimeout(()=>{if(!loaded)$('#view').innerHTML='<p class="empty">الاتصال بطيء، ما زلنا نحاول تحميل البيانات…</p>'},10000);
@@ -263,7 +307,7 @@ const later=()=>{if(typing()||drag){wait=true;return}const d=700-(Date.now()-tap
 document.addEventListener('focusout',()=>{saveDraft();setTimeout(()=>{if(wait)later()},60)});
 const NAV={items:['الأصناف','M4 5h16v14H4zM4 10h16M9 10v9'],list:['التجار','M6 3h9l4 4v14H6zM9 11h7M9 15h7'],glists:['قوائم العملاء','M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'],clients:['العملاء','M3 9l2-5h14l2 5M5 9v11h14V9M9 20v-6h6v6'],log:['السجل','M12 7v5l3.5 2M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4 4v4h4'],set:['الشركة','M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4h4V5zM6 15v4h4v-4z']};
 function render(){if(!loaded)return;saveDraft();wait=false;if(RO()&&!(ui.tab==='clients'||ui.sort&&(ui.tab==='items'||ui.tab==='glists')))ui.tab='list';const g0=ui.tab==='glists'?'c':'';if(g0!==(ui.gm||'')){ui.gm=g0;ui.sec='';ui.sub='';ui.q='';ui.sort=false}
-  document.documentElement.style.setProperty('--brand',co().color);const tc=$('meta[name=theme-color]');if(tc)tc.content=co().color;
+  
   $('#cos').innerHTML=['a','b'].map(c=>`<button data-a="co" data-v="${c}" aria-pressed="${c===ui.co}">${esc(co(c).name)}</button>`).join('');
   $('#nav').innerHTML=Object.entries(NAV).filter(([k])=>!RO()||k==='list'||k==='clients').map(([k,[n,d]])=>`<button data-a="tab" data-v="${k}" ${k===ui.tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${n}</button>`).join('');
   $('#view').innerHTML=V[ui.tab]();

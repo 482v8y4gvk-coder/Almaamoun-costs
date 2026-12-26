@@ -555,7 +555,7 @@ const NAV=[['dash','الرئيسية'],['stats','التحليلات'],['sim','م
 function buildNav(){
   const h=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${t}</span></a>`).join('');
   $('#nav').innerHTML=h;
-  const SH={sup:'الموردين',mat:'المواد',quick:'مؤقت',cmp:'مقارنة',bom:'الاستهلاك',stats:'تحليلات',sim:'ماذا لو'};
+  const SH={lists:'القوائم',pl:'المزامنة',sup:'الموردين',mat:'المواد',quick:'مؤقت',cmp:'مقارنة',bom:'الاستهلاك',stats:'تحليلات',sim:'ماذا لو'};
   $('#bnav').innerHTML=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${SH[k]||t}</span></a>`).join('');
 }
 function go(v){if(v!==view&&typeof supEdit!=='undefined'&&!leaveSupEdit())return;if(v!==view&&typeof prEdit!=='undefined'&&!leaveProdPrices())return;view=v;q='';render();window.scrollTo(0,0)}
@@ -2887,7 +2887,7 @@ const soon=()=>{clearTimeout(tmr);tmr=setTimeout(reconcile,900)};
 const _c=changed;changed=function(){_c.apply(this,arguments);if(role==='owner')soon()};
 
 /* ---------- الدخول: مدير ولا موظف ---------- */
-function stopAll(){subs.forEach(f=>f());subs=[];role='';P.co={};P.products={};memo=null;staff=[];fresh.co=fresh.products=fresh.cost=0;asked=false}
+function stopAll(){subs.forEach(f=>f());subs=[];role='';P.co={};P.products={};memo=null;staff=[];fresh.co=fresh.products=fresh.cost=0;asked=false;host.textContent='';host.hidden=true;document.body.classList.remove('plon')}
 async function who(u){
   stopAll();if(!u)return;const mail=(u.email||'').toLowerCase();
   try{
@@ -2898,7 +2898,7 @@ async function who(u){
     if(s.exists){alert('هذا الحساب موقوف. راجع المدير.');firebase.auth().signOut();return}
     role=a.exists?'none':'new';
   }catch(e){role=e.code==='permission-denied'?'rules':'off';if(role==='off')setTimeout(()=>{if(role==='off'&&uid===u.uid)who(u)},15000)}
-  if(view==='pl')render();
+  if(view==='pl'||view==='lists')render();
 }
 function watch(){
   ['co','products'].forEach(k=>subs.push(root().collection(k).onSnapshot({includeMetadataChanges:true},q=>{
@@ -2906,7 +2906,7 @@ function watch(){
   subs.push(userDoc().collection('products').onSnapshot({includeMetadataChanges:true},q=>{fresh.cost=q.metadata.fromCache?0:1;soon()},err));
   subs.push(fs.collection('staff').onSnapshot(q=>{staff=q.docs.map(d=>({id:d.id,...d.data()}));paint()},err));
 }
-let pt=0;function paint(){clearTimeout(pt);pt=setTimeout(()=>{badge();if((view==='pl'||view==='cost')&&!$('#modal').classList.contains('open')&&!prEdit){if(touchBusy)pendRender=true;else render()}},150)}
+let pt=0;function paint(){clearTimeout(pt);pt=setTimeout(()=>{badge();if((view==='pl'||view==='cost'||view==='lists')&&!$('#modal').classList.contains('open')&&!prEdit){if(touchBusy)pendRender=true;else render()}},150)}
 firebase.auth().onAuthStateChanged(who);
 
 /* ---------- شو ناقص ---------- */
@@ -2927,14 +2927,27 @@ function near(a,b){const A=toks(a),B=new Set(toks(b));if(!A.length||!B.size)retu
 const pText=p=>p.name+' '+(p.pieces||[]).map(x=>x.size).filter(Boolean).slice(0,1).join(' ');
 
 /* ---------- الصفحة ---------- */
-IC.pl='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg>';
-NAV.splice(6,0,['pl','قوائم الأسعار']);buildNav();
-window.plOpen=()=>{if(!leaveSupEdit()||!leaveProdPrices())return;location.href='./lists.html'};
-const _r=render;render=function(){_r.apply(this,arguments);if(ready&&role==='owner'){const m=$('#main');if(m&&!m.querySelector('.plsw'))m.insertAdjacentHTML('afterbegin','<div class="plsw"><b>التكاليف</b><button onclick="plOpen()">القوائم</button></div>')}};
+IC.lists='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg>';
+IC.pl='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 4L20 15M20 20v-5h-5"/></svg>';
+NAV.splice(6,0,['lists','برنامج القوائم'],['pl','مزامنة قوائم الأسعار']);buildNav();
+/* برنامج القوائم جوا نفس الصفحة: إطار ثابت ما بينعاد تحميله لما تتنقل */
+const host=document.createElement('div');host.id='plh';host.hidden=true;document.body.appendChild(host);
+const fit=()=>{const b=$('#bnav');host.style.bottom=(b&&getComputedStyle(b).display!=='none'?b.offsetHeight:0)+'px'};
+addEventListener('resize',fit);
+function showLists(){
+  const on=view==='lists'&&ready&&role==='owner';
+  if(on&&!host.firstChild){const f=document.createElement('iframe');f.src='./lists.html';f.title='برنامج القوائم';f.allow='web-share; clipboard-write';host.appendChild(f)}
+  if(host.hidden===on){host.hidden=!on;document.body.classList.toggle('plon',on);if(on)window.scrollTo(0,0)}
+  if(on)fit();
+}
+window.plOpen=()=>go('lists');
+const _r=render;render=function(){_r.apply(this,arguments);showLists()};
+V.lists=()=>role==='owner'?'':V.pl();
+if(location.hash==='#lists'){view='lists';history.replaceState(null,'',location.pathname+location.search)}
 const T=(k,t,n)=>`<button class="btn sm ${tab===k?'pri':''}" onclick="plTab('${k}')">${t}${n!=null?` (${n})`:''}</button>`;
 window.plTab=k=>{tab=k;q='';render()};
 V.pl=()=>{
-  const top=x=>`<div class="top"><div><h1>قوائم الأسعار</h1><p>السعر اللي بتحفظه هنا بينزل للقوائم تلقائياً</p></div>${x||''}</div>`;
+  const top=x=>`<div class="top"><div><h1>${view==='lists'?'برنامج القوائم':'مزامنة قوائم الأسعار'}</h1><p>السعر الذي تحفظه بالتكاليف ينزل للقوائم تلقائياً</p></div>${x||''}</div>`;
   if(!USE_FB)return top()+'<div class="card">الربط يعمل مع Firebase فقط.</div>';
   if(role==='')return top()+'<div class="loading">جارِ التحميل…</div>';
   if(role==='off')return top()+'<div class="card">لا يوجد اتصال بالإنترنت. سنحاول من جديد تلقائياً.</div>';
@@ -2996,7 +3009,7 @@ window.plChoose=v=>{const x=findX(PK.k==='p'?v:PK.id),p=prod(PK.k==='p'?PK.id:v)
 /* ---------- تنزيل منتج على القوائم ---------- */
 let DN=null;
 window.plDown=ids=>{
-  if(role!=='owner')return toast('فعّل القوائم أولاً من صفحة «قوائم الأسعار»');
+  if(role!=='owner')return toast('فعّل القوائم أولاً من صفحة «مزامنة قوائم الأسعار»');
   ids=ids.filter(prod);if(!ids.length)return;const p=prod(ids[0]),one=ids.length===1;
   DN={ids,c:lastCo,w:'all',sec:'',sub:'',kind:'u',name:one?p.name:'',size:one?String(((p.pieces||[]).find(x=>x.size)||{}).size||''):'',wid:'90, 100, 120, 150, 160, 180',lens:'190, 195, 200',ns:'',nu:''};drawDown()};
 const dset=(k,v,re)=>{DN[k]=v;if(re)drawDown()};window.plSet=dset;
@@ -3057,7 +3070,7 @@ window.plStSave=async b=>{const n=$('#st_n').value.trim(),m=$('#st_e').value.tri
 window.plStOn=(m,on)=>run(fs.collection('staff').doc(m).set({on},{merge:true}).then(()=>toast(on?'تم التشغيل':'تم الإيقاف')));
 window.plStDel=m=>{if(confirm('حذف هذا الموظف من القوائم؟'))run(fs.collection('staff').doc(m).delete().then(()=>toast('تم الحذف')))};
 window.plStPw=m=>{if(confirm('سيصل رابط تغيير كلمة المرور إلى '+m+'. متابعة؟'))run(firebase.auth().sendPasswordResetEmail(m).then(()=>toast('تم إرسال الرابط')))};
-const css=document.createElement('style');css.textContent='.plsw{display:inline-flex;gap:4px;background:#e2e8f0;border-radius:12px;padding:4px;margin-bottom:14px}.plsw b,.plsw button{padding:9px 20px;border-radius:9px;border:0;font-weight:700;font-size:15px;background:none;color:var(--txt);cursor:pointer}.plsw b{background:var(--pri);color:#fff}.plr{cursor:default;flex-wrap:wrap;gap:8px}.plr>input,.plg input{width:22px;height:22px;flex:none}.plr .rmain{flex:1 1 200px;min-width:0}.plb{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.plp{direction:rtl;font-variant-numeric:tabular-nums}.plg{display:flex;gap:10px;align-items:center;font-weight:800;margin:14px 0 4px;cursor:pointer}';document.head.appendChild(css);
+const css=document.createElement('style');css.textContent='#plh{position:fixed;top:env(safe-area-inset-top,0px);bottom:0;left:0;right:230px;z-index:15;background:var(--bg)}#plh[hidden]{display:none}#plh iframe{border:0;width:100%;height:100%;display:block}body.plon{overflow:hidden}body.plon main{visibility:hidden}@media(max-width:860px){#plh{right:0}}.plr{cursor:default;flex-wrap:wrap;gap:8px}.plr>input,.plg input{width:22px;height:22px;flex:none}.plr .rmain{flex:1 1 200px;min-width:0}.plb{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.plp{direction:rtl;font-variant-numeric:tabular-nums}.plg{display:flex;gap:10px;align-items:center;font-weight:800;margin:14px 0 4px;cursor:pointer}';document.head.appendChild(css);
 window.__pl={P,state,reconcile,get role(){return role},LI};
 })();
 </script>

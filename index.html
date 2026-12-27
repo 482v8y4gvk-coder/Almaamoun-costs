@@ -510,6 +510,7 @@ function lineVal(l){
   return {unit,qty:bad?0:q,bad,total:bad?0:unit*q};
 }
 function discOf(p){
+  if(typeof plCl==='function'&&plCl(p.groupId))return {id:'',name:'بدون خصم',pct:0};
   const d=S.discs.find(x=>x.id===p.discId)||S.discs.find(x=>x.id===S.defDisc)||S.discs[0];
   return d||{name:'',pct:0};
 }
@@ -555,7 +556,7 @@ const NAV=[['dash','الرئيسية'],['stats','التحليلات'],['sim','م
 function buildNav(){
   const h=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${t}</span></a>`).join('');
   $('#nav').innerHTML=h;
-  const SH={lists:'القوائم',pl:'المزامنة',sup:'الموردين',mat:'المواد',quick:'مؤقت',cmp:'مقارنة',bom:'الاستهلاك',stats:'تحليلات',sim:'ماذا لو'};
+  const SH={lists:'القوائم',pl:'المزامنة',clc:'العملاء',sup:'الموردين',mat:'المواد',quick:'مؤقت',cmp:'مقارنة',bom:'الاستهلاك',stats:'تحليلات',sim:'ماذا لو'};
   $('#bnav').innerHTML=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${SH[k]||t}</span></a>`).join('');
 }
 function go(v){if(v!==view&&typeof supEdit!=='undefined'&&!leaveSupEdit())return;if(v!==view&&typeof prEdit!=='undefined'&&!leaveProdPrices())return;view=v;q='';render();window.scrollTo(0,0)}
@@ -602,7 +603,7 @@ V.dash=()=>{
     const gr=rows.filter(r=>r.p.groupId===g.id);const priced=gr.filter(r=>r.s!=='np');
     const avg=priced.length?priced.reduce((s,r)=>s+r.c.pct,0)/priced.length:0;
     const lw=gr.filter(r=>r.s==='low').length;
-    return `<div class="row" onclick="selPG='${g.id}';go('cost')">
+    return `<div class="row" onclick="selPG='${g.id}';go('${typeof plCl==='function'&&plCl(g.id)?'clc':'cost'}')">
       <div class="rmain"><b>${esc(g.name)}</b><small>${gr.length} صنف · الحد الأدنى ${fmtP(num(g.minProfit))}</small></div>
       <div class="rval">${priced.length?fmtP(avg):'—'}<small>${lw?`<span class="badc">${lw} أقل من الحد</span>`:'متوسط الربح'}</small></div></div>`}).join('');
   return `<div class="top"><div><h1>الرئيسية</h1><p>ملخص الأصناف والأرباح</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${xlBtns('all')}<button class="btn pri sm" onclick="editProd()">+ منتج جديد${kb('addProd')}</button></div></div>
@@ -640,7 +641,7 @@ function editGroup(col,id){
   const g=id?D[col].find(x=>x.id===id):{name:'',minProfit:''};
   openModal(`<h3>${id?'تعديل':'إضافة'} مجموعة ${isP?'تكاليف':'مواد'}</h3>
    <label>اسم المجموعة<input id="f_name" value="${esc(g.name)}" placeholder="${isP?'مثال: لحافات':'مثال: قماش'}"></label>
-   ${isP?`<label>الحد الأدنى لنسبة الربح %<input id="f_min" class="num" inputmode="decimal" autocomplete="off" value="${esc(g.minProfit)}"></label>`
+   ${isP?`<label>الحد الأدنى لنسبة الربح %<input id="f_min" class="num" inputmode="decimal" autocomplete="off" value="${esc(g.minProfit)}"></label>${typeof plClOpts==='function'?`<label>خاصة بعميل؟<select id="f_cl">${plClOpts(id?(g.cl||{}).id||'':plClCur())}</select></label><p class="note" style="margin:6px 0 0">إذا اخترت عميلاً: أصناف المجموعة تنزل لقائمته وحده، وسعرها هو المقبوض منه.</p>`:''}`
    :`<div class="lbox" style="padding-top:10px"><div class="grid2" style="align-items:end">
     <div><div class="note" style="margin:0 0 6px">هالك المجموعة (اختياري)</div><div class="seg segf" tabindex="0" style="margin:0" id="gwseg">${[['','بدون'],['pct','نسبة %'],['amt','مبلغ']].map(([k,t])=>`<button data-k="${k}" class="${(g.wtype||'')===k?'on':''}" onclick="[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this));$('#f_gw').disabled=!this.dataset.k">${t}</button>`).join('')}</div></div>
     <label style="margin:0">قيمة الهالك<input id="f_gw" class="num" inputmode="decimal" autocomplete="off" value="${esc(g.waste??'')}" placeholder="0" ${g.wtype?'':'disabled'}></label></div>
@@ -653,7 +654,7 @@ function saveGroup(col,id){
   const name=$('#f_name').value.trim();if(!name)return toast('أدخل اسم المجموعة');
   const base=id?D[col].find(x=>x.id===id):{};
   const g={...base,name};
-  if(col==='prodGroups')g.minProfit=num($('#f_min').value);
+  if(col==='prodGroups'){g.minProfit=num($('#f_min').value);const c=$('#f_cl');if(c){const x=c.value?plClOf(c.value):null;if(x)g.cl=x;else if(g.cl)g.cl=null}}
   else{const k=$('#gwseg button.on')?.dataset.k||'';const v=num($('#f_gw').value);if(k&&v){g.wtype=k;g.waste=v}else{g.wtype='';g.waste=''}}
   const o=Store.save(col,g);
   if(col==='matGroups')selMG=o.id;else selPG=o.id;
@@ -822,14 +823,15 @@ function delMat(id){
 
 /* ---------- التكاليف ---------- */
 const piecesText=p=>(p.pieces||[]).filter(x=>x.name||x.size).map(x=>`${x.qty==null||x.qty===''?1:num(x.qty)} ${esc(x.name)}`+(x.size?' '+`<bdi dir="ltr">${esc(x.size)}</bdi>`:'')).join('، ');
-V.cost=()=>{
-  const gs=byName(D.prodGroups);
+V.cost=cl=>{
+  const mineG=id=>{const x=typeof plCl==='function'?plCl(id):null;return cl?!!x&&x.id===cl:!x},PS=D.products.filter(p=>mineG(p.groupId));
+  const gs=byName(D.prodGroups.filter(g=>mineG(g.id)));
   if(!gs.find(g=>g.id===selPG))selPG=gs[0]?.id||null;
   const g=gs.find(x=>x.id===selPG);
   const ql=q.trim().toLowerCase();
   const fa=filOn();
-  const list=sortList('prod',(ql?D.products.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):fa?(FIL.grp?D.products.filter(p=>p.groupId===selPG):D.products):qsF!=='all'?D.products:D.products.filter(p=>p.groupId===selPG)).filter(p=>qsF==='all'||(qsF==='on')===!!p.toQuote).filter(filPass),prodSortVal);
-  return `<div class="top"><div><h1>التكاليف</h1><p>تكلفة كل منتج وسعره وربحه</p></div>${xlBtns('cost')}</div>
+  const list=sortList('prod',(ql?PS.filter(p=>String(p.name).toLowerCase().includes(ql)||String(p.code||'').toLowerCase().includes(ql)):fa?(FIL.grp?PS.filter(p=>p.groupId===selPG):PS):qsF!=='all'?PS:PS.filter(p=>p.groupId===selPG)).filter(p=>qsF==='all'||(qsF==='on')===!!p.toQuote).filter(filPass),prodSortVal);
+  return `${cl?'':`<div class="top"><div><h1>التكاليف</h1><p>تكلفة كل منتج وسعره وربحه</p></div>${xlBtns('cost')}</div>`}
   <div class="split">${groupsPanel('prodGroups',gs,selPG,id=>D.products.filter(p=>p.groupId===id).length,'selPG')}
   <div class="panel">
     <div class="ph"><h2>${fa&&!ql?`نتائج الفلتر <small>${esc(filDesc())}${FIL.grp?' — في «'+esc(g?.name||'')+'»':' — كل المجموعات'} · ${list.length} منتج</small>`:ql?'نتائج البحث':qsF==='on'?'المنتجات المُرسلة إلى العروض':qsF==='off'?'المنتجات غير المُرسلة إلى العروض':esc(g?.name||'—')}${g&&!ql&&!fa&&qsF==='all'?`<small>الحد الأدنى للربح: ${fmtP(num(g.minProfit))}</small>`:''}</h2>
@@ -854,8 +856,8 @@ V.cost=()=>{
         <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b>
         ${fa?`<span class="badge pct" style="margin-bottom:3px">${esc(FIL_F[FIL.f][0])}: ${filShow(p)}</span><br>`:''}<small>${ql||fa||qsF!=='all'?esc(pg?.name||'')+' · ':''}${pcs?pcs+' قطعة: '+piecesText(p):'بدون قياسات'} · ${esc(discOf(p).name)}</small>
         ${s==='low'?' <span class="badge low">أقل من الحد</span>':s==='np'?' <span class="badge np">بدون سعر</span>':''}${(()=>{const v=prodAltSave(p);return v>0.005?` <span class="badge okb" title="لو اعتمدت الموردين البدلاء الأرخص">💡 توفير ممكن ${fmt(v)}</span>`:''})()}${typeof qsSwitch==='function'?qsSwitch(p):''}${typeof plTag==='function'?plTag(p):''}</div>
-        <div class="pstats"><div><small>التكلفة</small>${fmt(c.cost)}</div><div><small>المستهلك</small>${fmt(c.consumer)}</div>
-        <div><small>جملة الجملة</small>${fmt(c.whole)}</div><div class="${s==='low'?'badc':s==='ok'?'okc':''}"><small>الربح</small>${s==='np'?'—':fmtP(c.pct)}</div></div></div>`}).join(''):'<div class="empty">لا توجد منتجات</div>'}
+        <div class="pstats"><div><small>التكلفة</small>${fmt(c.cost)}</div><div><small>${cl?'المقبوض':'المستهلك'}</small>${fmt(c.consumer)}</div>
+        ${cl?`<div><small>الربح (قيمة)</small>${s==='np'?'—':fmt(c.profit)}</div>`:`<div><small>جملة الجملة</small>${fmt(c.whole)}</div>`}<div class="${s==='low'?'badc':s==='ok'?'okc':''}"><small>الربح</small>${s==='np'?'—':fmtP(c.pct)}</div></div></div>`}).join(''):'<div class="empty">لا توجد منتجات</div>'}
   </div></div>`;
 };
 
@@ -887,7 +889,7 @@ function editProd(id,temp){
     <div class="grid4">
       <label>أجور التصنيع %<input id="f_labor" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.labor)}" oninput="E.labor=this.value;upd()"></label>
       <label>أجور النقل (${esc(S.cur)})<input class="num" inputmode="decimal" autocomplete="off" value="${esc(E.transport)}" oninput="E.transport=this.value;upd()"></label>
-      <label>سعر المستهلك<input id="f_cons" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.consumer)}" oninput="E.consumer=this.value;upd()"></label>
+      <label><span id="f_consl">سعر المستهلك</span><input id="f_cons" class="num" inputmode="decimal" autocomplete="off" value="${esc(E.consumer)}" oninput="E.consumer=this.value;upd()"></label>
       <label>خصم جملة الجملة${combo('p_d',{opts:S.discs.map(d=>({v:d.id,l:d.name,sub:fmtP(num(d.pct),4)})),val:E.discId,onPick:v=>{E.discId=v;upd()}})}</label>
     </div>
     ${(qsDefaults(E),'')}<label style="display:flex;gap:10px;align-items:center;margin-top:10px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#f6fbf8;cursor:pointer"><input type="checkbox" ${E.toQuote?'checked':''} onchange="E.toQuote=this.checked;document.getElementById('qsPanel').style.display=this.checked?'':'none'" style="width:22px;height:22px"><span><b>📤 إرسال هذا المنتج إلى برنامج عروض الأسعار</b><br><small style="color:var(--mut)">اتركه بلا تأشير للمنتجات الخاصة بعميل واحد.</small></span></label>
@@ -938,6 +940,7 @@ function drawLines(){
   upd();
 }
 function upd(){
+  {const l=$('#f_consl');if(l&&typeof plCl==='function'){const x=plCl(E.groupId);l.textContent=x?'السعر المقبوض من '+x.n:'سعر المستهلك'}}
   if(!E||!$('#sum'))return;
   if(E._temp){saveScratch();tempCompare()}
   E.lines.forEach((l,i)=>{const v=lineVal(l);const el=$('#lt'+i);const qi=$('#lq'+i);if(qi)qi.classList.toggle('bad',v.bad);
@@ -950,7 +953,7 @@ function upd(){
    <div class="r"><span>أجور التصنيع (${fmtP(num(E.labor))})</span><b>${fmt(c.labor)}</b></div>
    <div class="r"><span>أجور النقل</span><b>${fmt(c.transport)}</b></div>
    <div class="r big"><span>إجمالي التكلفة</span><b>${money(c.cost)}</b></div>
-   <div class="r"><span>سعر المستهلك</span><b>${fmt(c.consumer)}</b></div>
+   <div class="r"><span>${typeof plCl==='function'&&plCl(E.groupId)?'السعر المقبوض':'سعر المستهلك'}</span><b>${fmt(c.consumer)}</b></div>
    <div class="r"><span>${esc(discOf(E).name)} (${fmtP(c.disc,4)})</span><b>− ${fmt(c.consumer-c.whole)}</b></div>
    <div class="r big"><span>سعر جملة الجملة</span><b>${money(c.whole)}</b></div>
    <div class="r"><span>الربح (قيمة)</span><b class="${c.consumer>0?(low?'badc':'okc'):''}">${fmt(c.profit)}</b></div>
@@ -1185,7 +1188,7 @@ function prRow(p,ql){
   return `<div class="row pe-row ${prChangedOne(p)?'chg':''}" data-pid="${p.id}" style="cursor:default">
     <div class="rmain"><b>${p.code?`<span class="code">${esc(p.code)}</span>`:''}${esc(p.name)}</b><small>${ql?esc(pg?.name||'')+' · ':''}التكلفة ${fmt(c.cost)} · الحالي ${fmt(p.consumer)} · الحد الأدنى ${fmtP(num(pg?.minProfit))}</small></div>
     <div class="pr4">
-      <label class="pec"><small>سعر المستهلك</small><input class="num pe" data-col="cons" inputmode="decimal" autocomplete="off" value="${esc(v.consumer)}" onfocus="this.select()" oninput="prSet(this,'${p.id}','cons')"></label>
+      <label class="pec"><small>${typeof plCl==='function'&&plCl(p.groupId)?'المقبوض':'سعر المستهلك'}</small><input class="num pe" data-col="cons" inputmode="decimal" autocomplete="off" value="${esc(v.consumer)}" onfocus="this.select()" oninput="prSet(this,'${p.id}','cons')"></label>
       <label class="pec"><small>خصم جملة الجملة</small><select onchange="prSet(this,'${p.id}','disc')">${S.discs.map(d=>`<option value="${d.id}" ${d.id===v.discId?'selected':''}>${esc(d.name)} ${fmtP(num(d.pct),4)}</option>`).join('')}</select></label>
       <label class="pec"><small>سعر جملة الجملة</small><input class="num pe" data-col="whole" inputmode="decimal" autocomplete="off" value="${fmtPlain(c.whole)}" onfocus="this.select()" oninput="prSet(this,'${p.id}','whole')"></label>
       <div class="prof ${st==='low'?'badc':st==='ok'?'okc':''}"><small>الربح</small><b>${st==='np'?'—':fmtP(c.pct)}</b><small>${st==='np'?'':signed(c.profit)}</small></div>
@@ -1614,7 +1617,7 @@ function openByCode(code){
   if(view==='sup'){
     const sp=[supOf(selSup),...D.suppliers].filter(Boolean).find(x=>(x.items||[]).some(i=>sameCode(i.code,code)));
     if(sp){const it=sp.items.find(i=>sameCode(i.code,code));selSup=sp.id;q='';render();editItem(it.id);return true}}
-  if(view==='cost'||view==='dash'){const p=D.products.find(x=>sameCode(x.code,code));if(p){q='';selPG=p.groupId;render();editProd(p.id);return true}}
+  if(view==='cost'||view==='clc'||view==='dash'){const p=D.products.find(x=>sameCode(x.code,code));if(p){q='';selPG=p.groupId;if(view!=='dash'&&typeof plCl==='function')view=plCl(p.groupId)?'clc':'cost';render();editProd(p.id);return true}}
   return false;
 }
 
@@ -1858,7 +1861,7 @@ async function importData(inp){
     // الأوراق خارج نطاق هذه الصفحة تبقى كما هي في البرنامج
     const cur=buildRows();
     Object.keys(XS).forEach(sh=>{if(!sc.sheets.includes(sh)||!R[sh])R[sh]=cur[sh]});
-    const {data,settings,miss}=parseRows(R);
+    const {data,settings,miss}=parseRows(R);data.prodGroups.forEach(g=>{const o=D.prodGroups.find(x=>x.id===g.id)||D.prodGroups.find(x=>x.name===g.name);if(o&&o.cl&&!g.cl)g.cl=o.cl});
     const dd=[['المواد الأولية',data.materials],['المنتجات',data.products]].flatMap(([t,l])=>[...dupsIn(l,'name').map(x=>`${t} — اسم مكرر: ${x}`),...dupsIn(l,'code').map(x=>`${t} — كود مكرر: ${x}`)]);
     if(dd.length)throw new Error('لا يمكن الاستيراد، يوجد تكرار:\n'+dd.slice(0,10).join('\n'));
     const msg=`استيراد ${sc.name} — سيتم استبدال ${sc.name} الحالية.\nبعد الاستيراد:\n${data.materials.length} مادة في ${data.matGroups.length} مجموعة\n${data.products.length} منتج في ${data.prodGroups.length} مجموعة`+(miss.length?`\n\n⚠️ مواد غير موجودة سيتم تجاهلها: ${[...new Set(miss)].slice(0,5).join('، ')}`:'')+'\n\nمتابعة؟';
@@ -2834,7 +2837,7 @@ if(USE_FB)firebase.auth().onAuthStateChanged(u=>{if(!u){if(sqAuth)sqAuth.signOut
 <script>
 /* ===== قوائم الأسعار: الأسعار بتنزل من هون للقوائم، والموظفين ===== */
 (function(){
-const P={co:{},products:{}},fresh={co:0,products:0,cost:0};let role='',subs=[],staff=[],tab='',sel=new Set(),busyR=false,tmr=0,lastCo='a',asked=false;
+const P={co:{},products:{},clients:{}},fresh={co:0,products:0,clients:0,cost:0};let role='',subs=[],staff=[],tab='',sel=new Set(),busyR=false,tmr=0,lastCo='a',asked=false;
 const root=()=>fs.collection('pl').doc('main');
 const today=()=>dayKey(),uidn=()=>Math.random().toString(36).slice(2,10);
 const shard=id=>{let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return id[0]+'_'+h%12};
@@ -2849,6 +2852,28 @@ const prod=id=>D.products.find(p=>p.id===id);
 const linksOf=id=>LI().filter(x=>x.cid===id);
 const codeOf=p=>String(p.code||'').trim();
 const allFresh=()=>role==='owner'&&ready&&fresh.co&&fresh.products&&fresh.cost;
+
+/* ---------- أصناف العملاء: مجموعة تكاليف مربوطة بعميل، وأصنافها بتنزل لقائمته وحده ---------- */
+window.plCl=gid=>{const g=pgOf(gid);return g&&g.cl&&g.cl.id?g.cl:null};
+const an=x=>String(x).replace(/[^a-zA-Z0-9]/g,''),autoId=(c,p)=>c+'k'+an(p.id),clName=cl=>(P.clients[cl.id]||{}).name||cl.n||'';
+const rawItem=id=>((P.products[shard(id)]||{}).items||{})[id];
+const forCl=(x,cl)=>x.c===cl.c&&((x.only||[]).includes(cl.id)||!!(secOf(x.c,x.sec)||{}).cg);
+const mkItem=(p,x)=>{const pc=(p.pieces||[]).filter(y=>String(y.name||'').trim()),n=pieceCount(p),w=priceOf2(p);
+  return {name:p.name,price:w>0?w:null,sub:'',only:[],colors:[],hid:false,cid:p.id,cc:codeOf(p),at:today(),code:codeOf(p),size:String(((p.pieces||[]).find(y=>y.size)||{}).size||''),pcs:n>1?String(+n.toFixed(2)):'',
+    desc:pc.length>1?pc.map(y=>`(${y.qty==null||y.qty===''?1:num(y.qty)}) ${String(y.name).trim()}`).join('+'):'',...x}};
+/* الصنف الجديد بيستنى لحد ما ينكتب سعره. واللي انمسح من القوائم بالإيد ما بيرجع لحاله */
+async function clientDown(){
+  if(!fresh.clients)return;const L=LI(),by={},secs={},ups=[],top={},names=new Set();
+  L.forEach(x=>{if(x.cid)(by[x.cid]=by[x.cid]||[]).push(x);top[x.c]=Math.max(top[x.c]||0,x.ord||0)});
+  const secFor=(cl,g)=>{const id='g'+an(g.id),l=secs[cl.c]||coOf(cl.c).secs,s=l.find(x=>x.id===id);
+    if(!s)secs[cl.c]=[...l,{id,name:g.name,gn:g.name,subs:[]}];else if(s.gn&&s.gn!==g.name)secs[cl.c]=l.map(x=>x.id===id?{...x,name:x.name===x.gn?g.name:x.name,gn:g.name}:x);return id};
+  D.products.forEach(p=>{const cl=plCl(p.groupId);if(!cl||!P.clients[cl.id])return;const g=pgOf(p.groupId),gk=g.id+':'+cl.id,l=by[p.id]||[],id=autoId(cl.c,p),me=l.find(x=>x.id===id);
+    if(me){if(me.gk!==gk)ups.push([id,{gk,only:[cl.id],sec:secFor(cl,g),sub:''}]);else secs[cl.c]||coOf(cl.c).secs.some(s=>s.id==='g'+an(g.id))&&secFor(cl,g)}
+    else if(!l.some(x=>forCl(x,cl))&&rawItem(id)===undefined&&priceOf2(p)>0){ups.push([id,mkItem(p,{sec:secFor(cl,g),only:[cl.id],gk,ord:top[cl.c]=(top[cl.c]||0)+1})]);names.add(clName(cl))}
+    l.forEach(x=>{if(x.gk&&x.id!==id&&x.c!==cl.c)ups.push([x.id,null])})});
+  for(const c in secs)await root().collection('co').doc(c).set({secs:secs[c]},{merge:true});
+  if(ups.length){await writeItems(ups);const n=ups.filter(u=>u[1]&&u[1].cid).length;if(n)toast(`نزل ${n===1?'الصنف':n+' صنف'} لقائمة ${[...names].join('، ')}`)}
+}
 
 /* كتابة تعديلات على أصناف القوائم، مع سجل الأسعار */
 async function writeItems(ups,logs){
@@ -2867,7 +2892,7 @@ async function reconcile(){
   if(!allFresh()||busyR)return;busyR=true;
   try{
     const ups=[],logs=[],byCode=new Map(),byId=new Map();
-    D.products.forEach(p=>{byId.set(p.id,p);const c=codeOf(p);if(c)byCode.set(c,byCode.has(c)?null:p)});
+    D.products.forEach(p=>{byId.set(p.id,p);const c=codeOf(p);if(c&&!plCl(p.groupId))byCode.set(c,byCode.has(c)?null:p)});
     LI().forEach(x=>{
       let p=x.cid&&byId.get(x.cid);
       if(x.cid&&!p&&x.cc&&byCode.get(x.cc)){p=byCode.get(x.cc);ups.push([x.id,{cid:p.id}]);return}
@@ -2881,13 +2906,14 @@ async function reconcile(){
       ups.push([x.id,take(x,w,p)]);logs.push([x,x.price,w]);
     });
     if(ups.length){await writeItems(ups,logs);if(logs.length)toast(logs.length===1?`نزل السعر بالقوائم: ${lname(logs[0][0])}`:`نزل ${logs.length} سعر بالقوائم`)}
+    await clientDown();
   }catch(e){err(e)}finally{busyR=false}
 }
 const soon=()=>{clearTimeout(tmr);tmr=setTimeout(reconcile,900)};
 const _c=changed;changed=function(){_c.apply(this,arguments);if(role==='owner')soon()};
 
 /* ---------- الدخول: مدير ولا موظف ---------- */
-function stopAll(){subs.forEach(f=>f());subs=[];role='';P.co={};P.products={};memo=null;staff=[];fresh.co=fresh.products=fresh.cost=0;asked=false;host.textContent='';host.hidden=true;document.body.classList.remove('plon')}
+function stopAll(){subs.forEach(f=>f());subs=[];role='';P.co={};P.products={};P.clients={};memo=null;staff=[];fresh.co=fresh.products=fresh.clients=fresh.cost=0;asked=false;host.textContent='';host.hidden=true;document.body.classList.remove('plon')}
 async function who(u){
   stopAll();if(!u)return;const mail=(u.email||'').toLowerCase();
   try{
@@ -2901,23 +2927,23 @@ async function who(u){
   if(view==='pl'||view==='lists')render();
 }
 function watch(){
-  ['co','products'].forEach(k=>subs.push(root().collection(k).onSnapshot({includeMetadataChanges:true},q=>{
+  ['co','products','clients'].forEach(k=>subs.push(root().collection(k).onSnapshot({includeMetadataChanges:true},q=>{
     fresh[k]=q.metadata.fromCache?0:1;const n={};q.docs.forEach(d=>n[d.id]=d.data());P[k]=n;memo=null;soon();paint()},err)));
   subs.push(userDoc().collection('products').onSnapshot({includeMetadataChanges:true},q=>{fresh.cost=q.metadata.fromCache?0:1;soon()},err));
   subs.push(fs.collection('staff').onSnapshot(q=>{staff=q.docs.map(d=>({id:d.id,...d.data()}));paint()},err));
 }
-let pt=0;function paint(){clearTimeout(pt);pt=setTimeout(()=>{badge();if((view==='pl'||view==='cost'||view==='lists')&&!$('#modal').classList.contains('open')&&!prEdit){if(touchBusy)pendRender=true;else render()}},150)}
+let pt=0;function paint(){clearTimeout(pt);pt=setTimeout(()=>{badge();if((view==='pl'||view==='cost'||view==='clc'||view==='lists')&&!$('#modal').classList.contains('open')&&!prEdit){if(touchBusy)pendRender=true;else render()}},150)}
 firebase.auth().onAuthStateChanged(who);
 
 /* ---------- شو ناقص ---------- */
 function state(){
-  const L=LI(),byCode=new Map();D.products.forEach(p=>{const c=codeOf(p);if(c)byCode.set(c,byCode.has(c)?null:p)});
+  const L=LI(),byCode=new Map();D.products.forEach(p=>{const c=codeOf(p);if(c&&!plCl(p.groupId))byCode.set(c,byCode.has(c)?null:p)});
   const linked=new Set(L.map(x=>x.cid).filter(Boolean)),ig=S.plIg||{},diff=[],free=[],gone=[],recent=[];
   L.forEach(x=>{
     if(x.cid){const p=prod(x.cid);if(!p)gone.push(x);else{const w=priceOf2(p);if(w>0&&w!==x.price&&x.hp===w)diff.push({x,p,w,held:1})}if(x.lc&&Date.now()-x.lc.t<14*864e5)recent.push(x);return}
     const p=!x.nl&&!isM(x)&&x.code?byCode.get(String(x.code).trim()):null;
     if(p&&priceOf2(p)>0&&priceOf2(p)!==x.price)diff.push({x,p,w:priceOf2(p)});else free.push(x)});
-  const inDiff=new Set(diff.map(d=>d.p.id)),nw=D.products.filter(p=>!linked.has(p.id)&&!inDiff.has(p.id)&&!ig[p.id]);
+  const inDiff=new Set(diff.map(d=>d.p.id)),nw=D.products.filter(p=>!linked.has(p.id)&&!inDiff.has(p.id)&&!ig[p.id]&&!(plCl(p.groupId)&&rawItem(autoId(plCl(p.groupId).c,p))===undefined));
   recent.sort((a,b)=>b.lc.t-a.lc.t);
   return {diff,free,gone,recent,nw,linked:L.filter(x=>x.cid).length};
 }
@@ -2929,7 +2955,8 @@ const pText=p=>p.name+' '+(p.pieces||[]).map(x=>x.size).filter(Boolean).slice(0,
 /* ---------- الصفحة ---------- */
 IC.lists='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg>';
 IC.pl='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 4L20 15M20 20v-5h-5"/></svg>';
-NAV.splice(6,0,['lists','برنامج القوائم'],['pl','مزامنة قوائم الأسعار']);buildNav();
+IC.clc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5M5 9v11h14V9M9 20v-6h6v6M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>';
+NAV.splice(6,0,['clc','أصناف العملاء'],['lists','برنامج القوائم'],['pl','مزامنة قوائم الأسعار']);buildNav();
 /* برنامج القوائم جوا نفس الصفحة: إطار ثابت ما بينعاد تحميله لما تتنقل */
 const host=document.createElement('div');host.id='plh';host.hidden=true;document.body.appendChild(host);
 const fit=()=>{const b=$('#bnav');host.style.bottom=(b&&getComputedStyle(b).display!=='none'?b.offsetHeight:0)+'px'};
@@ -2944,6 +2971,27 @@ window.plOpen=()=>go('lists');
 const _r=render;render=function(){_r.apply(this,arguments);showLists()};
 V.lists=()=>role==='owner'?'':V.pl();
 if(location.hash==='#lists'){view='lists';history.replaceState(null,'',location.pathname+location.search)}
+let CL='';
+const clList=()=>{const m=new Map();Object.entries(P.clients).forEach(([id,x])=>x&&x.name&&m.set(id,{id,c:x.co,n:x.name}));D.prodGroups.forEach(g=>{if(g.cl&&g.cl.id&&!m.has(g.cl.id))m.set(g.cl.id,{...g.cl,gone:fresh.clients})});return [...m.values()].sort((a,b)=>a.c.localeCompare(b.c)||String(a.n).localeCompare(b.n,'ar'))};
+window.plClSet=id=>{if(!leaveProdPrices())return;CL=id;selPG=null;q='';render()};
+window.plClc=id=>{CL=id||CL;selPG=null;go('clc')};
+window.plClOpts=v=>`<option value="">لا، مجموعة عادية</option>`+['a','b'].map(c=>{const l=clList().filter(x=>x.c===c);return l.length?`<optgroup label="${esc(coOf(c).name)}">${l.map(x=>`<option value="${esc(x.id)}" ${x.id===v?'selected':''}>${esc(x.n)}</option>`).join('')}</optgroup>`:''}).join('');
+window.plClCur=()=>view==='clc'?CL:'';
+window.plClOf=id=>{const x=clList().find(y=>y.id===id);return x?{c:x.c,id:x.id,n:x.n}:null};
+window.plClGrp=()=>{const x=plClOf(CL);if(!x)return;const o=Store.save('prodGroups',{name:'أصناف '+x.n,minProfit:0,cl:x});selPG=o.id;render()};
+window.plClNew=()=>openModal(`<div class="mhead"><h3>عميل جديد</h3><button class="btn sm" onclick="closeModal()">✕ إغلاق</button></div><label>اسم العميل<input id="cl_n" autocomplete="off"></label><label style="margin-top:10px">من أي شركة يشتري؟<select id="cl_c">${['a','b'].map(c=>`<option value="${c}">${esc(coOf(c).name)}</option>`).join('')}</select></label><div class="mact"><button class="btn pri" style="flex:1" onclick="plClAdd()">إضافة</button></div>`);
+window.plClAdd=()=>{const n=$('#cl_n').value.trim(),c=$('#cl_c').value;if(!n)return toast('اكتب اسم العميل');if(clList().some(x=>x.c===c&&normAr(x.n)===normAr(n)))return toast('هذا العميل موجود');const id=uidn(),x={co:c,name:n,steps:[],mode:'main',rnd:0,dir:'near',sel:1};P.clients[id]=x;run(root().collection('clients').doc(id).set(x));CL=id;closeModal();plClGrp()};
+V.clc=()=>{
+  const l=clList(),at=selPG&&plCl(selPG);if(at)CL=at.id;if(!l.some(x=>x.id===CL))CL=(l.find(x=>D.prodGroups.some(g=>g.cl&&g.cl.id===x.id))||l[0]||{}).id||'';
+  const me=l.find(x=>x.id===CL),own=role==='owner',two=new Set(l.map(x=>x.c)).size>1;
+  const top=`<div class="top"><div><h1>أصناف العملاء</h1><p>أصناف خاصة بعميل واحد: تتكلف هنا، وتنزل لقائمته وحده</p></div>${own?`<button class="btn sm" onclick="plClNew()">+ عميل</button>`:''}</div>`;
+  if(!own&&!l.length)return role===''?top+'<div class="loading">جارِ التحميل…</div>':role==='off'?top+'<div class="card">لا يوجد اتصال بالإنترنت.</div>':V.pl();
+  if(!l.length)return top+(fresh.clients?`<div class="card"><b>أضف عميلك الأول</b><p class="note">مثلاً كارفور. بعدها تضيف أصنافه وتكلّفها مثل أي منتج.</p><button class="btn pri" onclick="plClNew()">+ عميل</button></div>`:'<div class="loading">جارِ التحميل…</div>');
+  const cnt=id=>D.products.filter(p=>(plCl(p.groupId)||{}).id===id).length;
+  return top+`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${l.map(x=>`<button class="chip-t ${x.id===CL?'on':''}" onclick="plClSet('${esc(x.id)}')">${esc(x.n)}${two?` <small>${esc(coOf(x.c).name)}</small>`:''} <small>${cnt(x.id)}</small></button>`).join('')}</div>`+
+  (me.gone?`<div class="banner">العميل «${esc(me.n)}» انحذف من القوائم. افتح تعديل المجموعة واختر عميلاً آخر.</div>`:'')+
+  (D.prodGroups.some(g=>g.cl&&g.cl.id===CL)?`<p class="note" style="margin:0 0 10px">السعر الذي تكتبه هنا هو <b>المقبوض من ${esc(me.n)}</b>: الربح يُحسب منه بدون خصم، ومعادلة العميل تُطبَّق عليه في القوائم. الصنف ينزل لقائمته بعد حفظ سعره.</p>`+V.cost(CL):`<div class="card"><b>لا يوجد أصناف خاصة لـ ${esc(me.n)}</b><p class="note">إذا كان يأخذ من أصنافك العادية فقط، لا تحتاج شيئاً هنا: اخترها من برنامج القوائم ← العملاء.</p><button class="btn pri" onclick="plClGrp()">ابدأ أصناف ${esc(me.n)}</button></div>`)};
+{const m=location.hash.match(/^#clc=(\w+)/);if(m){CL=m[1];view='clc';history.replaceState(null,'',location.pathname+location.search)}}
 const T=(k,t,n)=>`<button class="btn sm ${tab===k?'pri':''}" onclick="plTab('${k}')">${t}${n!=null?` (${n})`:''}</button>`;
 window.plTab=k=>{tab=k;q='';render()};
 V.pl=()=>{
@@ -3011,18 +3059,18 @@ let DN=null;
 window.plDown=ids=>{
   if(role!=='owner')return toast('فعّل القوائم أولاً من صفحة «مزامنة قوائم الأسعار»');
   ids=ids.filter(prod);if(!ids.length)return;const p=prod(ids[0]),one=ids.length===1;
-  DN={ids,c:lastCo,w:'all',sec:'',sub:'',kind:'u',name:one?p.name:'',size:one?String(((p.pieces||[]).find(x=>x.size)||{}).size||''):'',wid:'90, 100, 120, 150, 160, 180',lens:'190, 195, 200',ns:'',nu:''};drawDown()};
+  const cl0=plCl(p.groupId);DN={ids,c:cl0?cl0.c:lastCo,w:cl0?'cl':'all',cl:cl0?cl0.id:'',sec:'',sub:'',kind:'u',name:one?p.name:'',size:one?String(((p.pieces||[]).find(x=>x.size)||{}).size||''):'',wid:'90, 100, 120, 150, 160, 180',lens:'190, 195, 200',ns:'',nu:''};drawDown()};
 const dset=(k,v,re)=>{DN[k]=v;if(re)drawDown()};window.plSet=dset;
 function drawDown(){
-  const one=DN.ids.length===1,p=prod(DN.ids[0]),C=coOf(DN.c),secs=C.secs.filter(s=>!!s.cg===(DN.w==='cl'));if(DN.sec!=='+'&&!secs.some(s=>s.id===DN.sec)){DN.sec=(secs[0]||{}).id||(DN.w==='cl'?'':'+');DN.sub=''}
+  const one=DN.ids.length===1,p=prod(DN.ids[0]),C=coOf(DN.c),secs=C.secs.filter(s=>!s.cg),cls=clList().filter(x=>x.c===DN.c&&!x.gone);if(DN.sec!=='+'&&!secs.some(s=>s.id===DN.sec)){DN.sec=(secs[0]||{}).id||'+';DN.sub=''}if(!cls.some(x=>x.id===DN.cl))DN.cl=(cls[0]||{}).id||''
   const s=secs.find(x=>x.id===DN.sec),seg=(k,o)=>`<div class="seg">${o.map(([v,t])=>`<button type="button" class="${DN[k]===v?'on':''}" onclick="plSet('${k}','${v}',1)">${esc(t)}</button>`).join('')}</div>`;
   const sim=one?LI().filter(x=>!x.cid&&x.c===DN.c).map(x=>[near(pText(p),x.name+' '+(x.size||'')),x]).sort((a,b)=>b[0]-a[0])[0]:null;
   openModal(`<div class="mhead"><h3>${one?'تنزيل على القوائم':`تنزيل ${DN.ids.length} منتج على القوائم`}</h3><button class="btn sm" onclick="closeModal()">✕ إغلاق</button></div>
   ${sim&&sim[0]>=.7?`<div class="hint"><span>يوجد بالقوائم صنف قريب: <b>${esc(lname(sim[1]))}</b></span><button class="btn sm acc" onclick="PLpk('${sim[1].id}')">هو نفسه، اربطه</button></div>`:''}
   <label>الشركة</label>${seg('c',[['a',coOf('a').name],['b',coOf('b').name]])}
-  <label style="margin-top:12px">أين يظهر؟</label>${seg('w',[['all','للتجار والعملاء'],['hid','للعملاء فقط'],['cl','قائمة عميل خاصة']])}
-  ${DN.w==='cl'?`<p class="note">سعر المستهلك هنا هو المقبوض الذي تُحسب عليه معادلة العميل.${secs.length?'':' <b class="badc">لا يوجد قوائم عملاء بهذه الشركة. اعملها أولاً من القوائم ← قوائم العملاء.</b>'}</p>`:''}
-  <div class="grid2" style="margin-top:10px"><label>${DN.w==='cl'?'قائمة العميل':'المجموعة بالقوائم'}<select onchange="plSet('sec',this.value,1)">${secs.map(x=>`<option value="${esc(x.id)}" ${x.id===DN.sec?'selected':''}>${esc(x.name)}</option>`).join('')}${DN.w==='cl'?'':`<option value="+" ${DN.sec==='+'?'selected':''}>+ مجموعة جديدة</option>`}</select></label>
+  <label style="margin-top:12px">أين يظهر؟</label>${seg('w',[['all','للتجار والعملاء'],['hid','للعملاء فقط'],['cl','لعميل واحد']])}
+  ${DN.w==='cl'?cls.length?`<label style="margin-top:10px">أي عميل؟<select onchange="plSet('cl',this.value,1)">${cls.map(x=>`<option value="${esc(x.id)}" ${x.id===DN.cl?'selected':''}>${esc(x.n)}</option>`).join('')}</select></label>`:'<p class="note badc">لا يوجد عملاء لهذه الشركة. أضف العميل من صفحة «أصناف العملاء».</p>':''}
+  <div class="grid2" style="margin-top:10px"><label>المجموعة بالقوائم<select onchange="plSet('sec',this.value,1)">${secs.map(x=>`<option value="${esc(x.id)}" ${x.id===DN.sec?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="+" ${DN.sec==='+'?'selected':''}>+ مجموعة جديدة</option></select></label>
   ${DN.sec==='+'?`<label>اسم المجموعة الجديدة<input value="${esc(DN.ns)}" oninput="plSet('ns',this.value)"></label>`:`<label>المجموعة الفرعية<select onchange="plSet('sub',this.value,1)"><option value="">بدون</option>${((s&&s.subs)||[]).map(u=>`<option value="${esc(u.id)}" ${u.id===DN.sub?'selected':''}>${esc(u.name)}</option>`).join('')}<option value="+" ${DN.sub==='+'?'selected':''}>+ مجموعة فرعية جديدة</option></select></label>`}
   ${DN.sub==='+'?`<label>اسم المجموعة الفرعية الجديدة<input value="${esc(DN.nu)}" oninput="plSet('nu',this.value)"></label>`:''}</div>
   ${one?`<div class="grid2"><label>الاسم بالقوائم<input value="${esc(DN.name)}" oninput="plSet('name',this.value)"></label>${DN.kind==='u'?`<label>القياس<input class="en" value="${esc(DN.size)}" oninput="plSet('size',this.value)"></label>`:''}</div>`:''}
@@ -3035,25 +3083,24 @@ const nums=t=>[...new Set((enDigits(t).match(/\d+(\.\d+)?/g)||[]).map(Number))].
 window.plSave=async()=>{
   const C=coOf(DN.c),one=DN.ids.length===1,secs=JSON.parse(JSON.stringify(C.secs));let sec=DN.sec,sub=DN.sub,ch=false;
   if(!fresh.co||!fresh.products)return toast('انتظر الاتصال بالإنترنت');
-  if(!sec)return toast(DN.w==='cl'?'اعمل قائمة عميل أولاً من القوائم':'اختر مجموعة');
+  if(!sec)return toast('اختر مجموعة');if(DN.w==='cl'&&!DN.cl)return toast('اختر العميل');
   if(one&&!DN.name.trim())return toast('اكتب الاسم');
   if(sec==='+'){const n=DN.ns.trim();if(!n)return toast('اكتب اسم المجموعة');let x=secs.find(s=>!s.cg&&normAr(s.name)===normAr(n));if(!x){x={id:uidn(),name:n,subs:[]};secs.push(x);ch=true}sec=x.id;sub=''}
   if(sub==='+'){const n=DN.nu.trim();if(!n)return toast('اكتب اسم المجموعة الفرعية');const s=secs.find(x=>x.id===sec);s.subs=s.subs||[];let u=s.subs.find(x=>normAr(x.name)===normAr(n));if(!u){u={id:uidn(),name:n};s.subs.push(u);ch=true}sub=u.id}
   const wid=nums(DN.wid).sort((a,b)=>a-b),lens=nums(DN.lens);if(DN.kind==='m'&&!wid.length)return toast('اكتب العروض');
-  const cg=DN.w==='cl',priv=x=>{const s=C.secs.find(y=>y.id===x.sec);return !!(s&&s.cg)},scope=LI().filter(x=>x.c===DN.c&&(cg?x.sec===sec:!priv(x))),codes=new Set(scope.map(x=>String(x.code||'').trim()).filter(Boolean));
+  const only=DN.w==='cl'?[DN.cl]:[],scope=LI().filter(x=>x.c===DN.c&&!(secOf(x.c,x.sec)||{}).cg&&(only.length?(x.only||[]).includes(DN.cl):!(x.only||[]).length)),codes=new Set(scope.map(x=>String(x.code||'').trim()).filter(Boolean));
   let o=Math.max(0,...LI().filter(x=>x.c===DN.c).map(x=>x.ord||0)),dup=0;const ups=[];
-  DN.ids.map(prod).filter(Boolean).forEach(p=>{const code=codeOf(p);if(DN.kind==='u'&&code&&codes.has(code)){dup++;return}codes.add(code);const w=priceOf2(p),pc=(p.pieces||[]).filter(x=>String(x.name||'').trim()),n=pieceCount(p);
-    ups.push([DN.c+uidn(),{name:one?DN.name.trim():p.name,price:w>0?w:null,sec,sub:sub||'',only:[],colors:[],hid:DN.w==='hid',ord:++o,cid:p.id,cc:code,at:today(),desc:pc.length>1?pc.map(x=>`(${x.qty==null||x.qty===''?1:num(x.qty)}) ${String(x.name).trim()}`).join('+'):'',
-      ...(DN.kind==='m'?{kind:'m',wid,lens:lens.length?lens:[0]}:{code,size:one?DN.size.trim():String(((p.pieces||[]).find(x=>x.size)||{}).size||''),pcs:n>1?String(+n.toFixed(2)):''})}])});
+  DN.ids.map(prod).filter(Boolean).forEach(p=>{const code=codeOf(p);if(DN.kind==='u'&&code&&codes.has(code)){dup++;return}codes.add(code);const it=mkItem(p,{sec,sub:sub||'',only,hid:DN.w==='hid',ord:++o,...(one?{name:DN.name.trim(),size:DN.size.trim()}:{})});
+    if(DN.kind==='m'){delete it.code;delete it.size;delete it.pcs;Object.assign(it,{kind:'m',wid,lens:lens.length?lens:[0]})}ups.push([DN.c+uidn(),it])});
   if(!ups.length)return toast('موجود بالقوائم بنفس الباركود. استخدم «اربط»');
   try{const b=ch?root().collection('co').doc(DN.c).set({secs},{merge:true}):null;if(b)await b;await writeItems(ups);lastCo=DN.c;DN.ids.forEach(i=>sel.delete(i));closeModal();rr();toast(`نزل ${ups.length} صنف على القوائم${dup?`، و${dup} موجودين بنفس الباركود`:''}`)}catch(e){err(e)}};
 
 /* داخل شاشة المنتج */
 window.plForm=(E,temp)=>{if(temp||role!=='owner')return '';const l=E.id?linksOf(E.id):[];
-  return `<div style="margin-top:10px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#f5f8ff"><b>📋 قوائم الأسعار</b>${l.map(x=>`<div class="row plr" style="cursor:default"><div class="rmain"><b>${esc(lname(x))}</b><small>${esc(where(x))}${x.hid?' · مخفي عن التجار':''} · سعره من هنا</small></div><div class="plb"><button class="btn sm" onclick="if(confirm('فك الربط؟ يبقى الصنف بالقوائم بسعره الحالي.')){plUnlink('${x.id}');this.closest('.row').remove()}">فك الربط</button></div></div>`).join('')||'<br><small style="color:var(--mut)">غير موجود بالقوائم بعد.</small>'}
+  return `<div style="margin-top:10px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#f5f8ff"><b>📋 قوائم الأسعار</b>${l.map(x=>`<div class="row plr" style="cursor:default"><div class="rmain"><b>${esc(lname(x))}</b><small>${esc(where(x))}${(x.only||[]).length?' · خاص بـ '+esc(x.only.map(i=>(P.clients[i]||{}).name||'').filter(Boolean).join('، ')):x.hid?' · مخفي عن التجار':''} · سعره من هنا</small></div><div class="plb"><button class="btn sm" onclick="if(confirm('فك الربط؟ يبقى الصنف بالقوائم بسعره الحالي.')){plUnlink('${x.id}');this.closest('.row').remove()}">فك الربط</button></div></div>`).join('')||(plCl(E.groupId)?`<br><small style="color:var(--mut)">ينزل لحاله لقائمة ${esc(clName(plCl(E.groupId)))} بعد حفظ السعر.</small>`:'<br><small style="color:var(--mut)">غير موجود بالقوائم بعد.</small>')}
   <div class="mact" style="margin-top:8px"><button type="button" class="btn sm" onclick="plFrom('d')">${l.length?'حفظ وتنزيله بقائمة أخرى':'حفظ وتنزيله على القوائم'}</button><button type="button" class="btn sm" onclick="plFrom('p')">حفظ وربطه بصنف موجود</button></div></div>`};
 window.plFrom=k=>{const e=E;saveProd();if(E)return;let n=0;const go=()=>{if(prod(e.id))return k==='d'?plDown([e.id]):plPick('p',e.id);if(n++<20)setTimeout(go,150)};setTimeout(go,150)};
-window.plTag=p=>role==='owner'&&linksOf(p.id).length?' <span class="badge pct">📋 بالقوائم</span>':'';
+window.plTag=p=>role!=='owner'?'':linksOf(p.id).length?' <span class="badge pct">📋 بالقوائم</span>':plCl(p.groupId)&&!(priceOf2(p)>0)?' <span class="badge">ينزل لقائمته بعد كتابة السعر</span>':'';
 
 /* ---------- الموظفين ---------- */
 function vStaff(){return `<p class="note">الموظف يدخل من نفس الرابط، وتفتح له القوائم فقط: يطبع، ينزّل PDF وإكسل، يرتّب، يدمج، ويكتب التواريخ والملاحظات. لا يرى التكاليف ولا يغيّر سعراً أو منتجاً.</p>

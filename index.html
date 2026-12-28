@@ -556,7 +556,7 @@ const NAV=[['dash','الرئيسية'],['stats','التحليلات'],['sim','م
 function buildNav(){
   const h=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${t}</span></a>`).join('');
   $('#nav').innerHTML=h;
-  const SH={lists:'القوائم',pl:'المزامنة',clc:'العملاء',sup:'الموردين',mat:'المواد',quick:'مؤقت',cmp:'مقارنة',bom:'الاستهلاك',stats:'تحليلات',sim:'ماذا لو'};
+  const SH={fast:'سريع',lists:'القوائم',pl:'المزامنة',clc:'العملاء',sup:'الموردين',mat:'المواد',quick:'مؤقت',cmp:'مقارنة',bom:'الاستهلاك',stats:'تحليلات',sim:'ماذا لو'};
   $('#bnav').innerHTML=NAV.map(([k,t])=>`<a data-v="${k}" onclick="go('${k}')">${IC[k]}<span>${SH[k]||t}</span></a>`).join('');
 }
 function go(v){if(v!==view&&typeof supEdit!=='undefined'&&!leaveSupEdit())return;if(v!==view&&typeof prEdit!=='undefined'&&!leaveProdPrices())return;view=v;q='';render();window.scrollTo(0,0)}
@@ -1877,7 +1877,7 @@ async function replaceAll(data,settings){
     for(let i=0;i<ops.length;i+=400){
       const b=fs.batch();
       ops.slice(i,i+400).forEach(([t,c,x])=>{const col=userDoc().collection(c);t==='del'?b.delete(col.doc(x)):b.set(col.doc(x.id),x)});
-      await b.commit();
+      const w=b.commit();if(navigator.onLine)await w;else w.catch(err);
     }
     Store.saveSettings(settings);
   }else{COLS.filter(c=>data[c]).forEach(c=>D[c]=data[c]);S={...S,...settings};normS();saveLocal();changed()}
@@ -2820,7 +2820,7 @@ window.qsSave=function(){
 window.qsMarkAll=async function(v){
   const list=(D.products||[]).filter(p=>!!p.toQuote!==v);if(!list.length)return toast('لا شيء لتغييره');
   if(!confirm((v?'تأشير ':'إلغاء تأشير ')+list.length+' منتج للإرسال إلى عروض الأسعار؟'))return;
-  for(let i=0;i<list.length;i+=400){const b=fs.batch();list.slice(i,i+400).forEach(p=>b.update(userDoc().collection('products').doc(p.id),{toQuote:v}));await b.commit()}
+  for(let i=0;i<list.length;i+=400){const b=fs.batch();list.slice(i,i+400).forEach(p=>b.update(userDoc().collection('products').doc(p.id),{toQuote:v}));const w=b.commit();if(navigator.onLine)await w;else w.catch(err)}
   toast('تم')};
 const card=()=>{const c=cfg();return `<div class="card setsec"><h3>🔗 ربط عروض الأسعار (Smart Quote)</h3>
   <p class="note" style="margin:0 0 10px">يُرسل المنتجات المؤشَّر عليها (خانة «إرسال إلى عروض الأسعار» داخل المنتج) تلقائياً مع سعر المستهلك فقط. عند إلغاء التأشير أو حذف المنتج يُحذف من عروض الأسعار، والعروض القديمة تبقى كما هي.</p>
@@ -2854,6 +2854,7 @@ const codeOf=p=>String(p.code||'').trim();
 const allFresh=()=>role==='owner'&&ready&&fresh.co&&fresh.products&&fresh.cost;
 
 /* ---------- أصناف العملاء: مجموعة تكاليف مربوطة بعميل، وأصنافها بتنزل لقائمته وحده ---------- */
+window.plOwner=()=>role==='owner';
 window.plCl=gid=>{const g=pgOf(gid);return g&&g.cl&&g.cl.id?g.cl:null};
 const an=x=>String(x).replace(/[^a-zA-Z0-9]/g,''),autoId=(c,p)=>c+'k'+an(p.id),clName=cl=>(P.clients[cl.id]||{}).name||cl.n||'';
 const rawItem=id=>((P.products[shard(id)]||{}).items||{})[id];
@@ -3118,7 +3119,232 @@ window.plStOn=(m,on)=>run(fs.collection('staff').doc(m).set({on},{merge:true}).t
 window.plStDel=m=>{if(confirm('حذف هذا الموظف من القوائم؟'))run(fs.collection('staff').doc(m).delete().then(()=>toast('تم الحذف')))};
 window.plStPw=m=>{if(confirm('سيصل رابط تغيير كلمة المرور إلى '+m+'. متابعة؟'))run(firebase.auth().sendPasswordResetEmail(m).then(()=>toast('تم إرسال الرابط')))};
 const css=document.createElement('style');css.textContent='#plh{position:fixed;top:env(safe-area-inset-top,0px);bottom:0;left:0;right:230px;z-index:15;background:var(--bg)}#plh[hidden]{display:none}#plh iframe{border:0;width:100%;height:100%;display:block}body.plon{overflow:hidden}body.plon main{visibility:hidden}@media(max-width:860px){#plh{right:0}}.plr{cursor:default;flex-wrap:wrap;gap:8px}.plr>input,.plg input{width:22px;height:22px;flex:none}.plr .rmain{flex:1 1 200px;min-width:0}.plb{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.plp{direction:rtl;font-variant-numeric:tabular-nums}.plg{display:flex;gap:10px;align-items:center;font-weight:800;margin:14px 0 4px;cursor:pointer}';document.head.appendChild(css);
-window.__pl={P,state,reconcile,get role(){return role},LI};
+window.__pl={P,state,reconcile,writeItems,take,where,lname,isM,near,pText,coOf,secOf,codeOf,findX,rr,toks,clList,get role(){return role},LI};
+})();
+</script>
+<script>
+/* ===== تكليف سريع: أصناف القوائم غير المكلّفة بالدور، والمستخدم يكتب المواد والكميات فقط ===== */
+(()=>{
+const H=window.__pl;if(!H)return;
+const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(_){return null}};
+const SK='fast_skip',DR='fast_draft',GM='fast_groups',SEC='fast_filter';
+const skip=()=>LS(SK)||{},drafts=()=>LS(DR)||{};
+let F=null,showSk=false,sugI=0,sugs=[];
+const secKey=x=>x.c+'|'+(x.sec||'')+'|'+(x.sub||'');
+/* الدور بترتيب القوائم نفسها */
+function queue(){
+  const o={};['a','b'].forEach(c=>H.coOf(c).secs.forEach((s,i)=>{o[c+'|'+s.id]=i}));
+  const subI=x=>{const s=H.secOf(x.c,x.sec);return s?(s.subs||[]).findIndex(u=>u.id===x.sub):0};
+  return H.state().free.slice().sort((a,b)=>a.c.localeCompare(b.c)||(o[a.c+'|'+a.sec]??99)-(o[b.c+'|'+b.sec]??99)||subI(a)-subI(b)||(a.ord||0)-(b.ord||0));
+}
+const secT=x=>H.where(x),flt=()=>LS(SEC)||'';
+const inF=(x,f)=>!f||secKey(x)===f;
+IC.fast='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
+NAV.splice(NAV.findIndex(x=>x[0]==='clc'),0,['fast','تكليف سريع']);buildNav();
+
+V.fast=()=>{
+  if(H.role!=='owner')return V.pl();
+  const all=queue(),sk=skip(),dr=drafts(),secs=new Map();all.forEach(x=>{const k=secKey(x);secs.set(k,{t:secT(x),n:(secs.get(k)?.n||0)+1})});
+  let f=flt();if(f&&!secs.has(f)){f='';LS(SEC,'')}
+  const mine=all.filter(x=>inF(x,f)),nSk=mine.filter(x=>sk[x.id]).length,t=H.toks(q),l=mine.filter(x=>!!sk[x.id]===showSk).filter(x=>{const h=normAr(H.lname(x)+' '+(x.code||'')+' '+secT(x));return t.every(w=>h.includes(w))}),left=mine.length-nSk;
+  return `<div class="top"><div><h1>تكليف سريع</h1><p>أصناف القوائم غير المكلّفة، واحداً بعد الآخر. اسمها وباركودها وسعرها جاهزة</p></div></div>
+  <div class="card" style="margin-bottom:14px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 180px"><b style="font-size:30px">${left}</b> صنف بدون تكلفة${nSk?`<br><small style="color:var(--mut)">و${nSk} تخطّيتها</small>`:''}</div>
+  <button class="btn pri" style="flex:1 1 180px;min-height:52px;font-size:18px" ${left?'':'disabled'} onclick="fastGo()">ابدأ التكليف</button></div>
+  <label style="margin-top:12px">أي مجموعة؟<select onchange="fastSec(this.value)"><option value="">كل المجموعات (${all.length})</option>${[...secs].map(([k,s])=>`<option value="${esc(k)}" ${k===f?'selected':''}>${esc(s.t)} (${s.n})</option>`).join('')}</select></label></div>
+  <div class="card">${searchBox('🔍 صنف معيّن بالاسم أو الباركود')}${nSk||showSk?`<div class="mact" style="margin:8px 0"><button class="btn sm" onclick="fastShow()">${showSk?'رجوع للأصناف غير المكلّفة':`إظهار التي تخطّيتها (${nSk})`}</button></div>`:''}
+  ${l.slice(0,100).map(x=>`<div class="row" onclick="fastGo('${esc(x.id)}')"><div class="rmain"><b>${esc(H.lname(x))}${dr[x.id]?' <span class="badge">مسودة</span>':''}</b><small>${esc(secT(x))}</small></div><div class="rval">${x.price==null?'—':fmt(x.price)}</div></div>`).join('')||`<div class="empty">${mine.length&&!showSk?'لا يوجد مطابق':showSk?'لا يوجد':'✅ كل الأصناف مكلّفة'}</div>`}${l.length>100?`<p class="note">يظهر أول 100 من ${l.length}.</p>`:''}</div>`;
+};
+window.fastSec=k=>{LS(SEC,k);render()};
+window.fastShow=()=>{showSk=!showSk;render()};
+
+/* القطع من ملاحظات القائمة: (1)لحاف+(2)وجه خددية */
+function piecesOf(x){
+  const l=[...String(x.desc||'').matchAll(/\(\s*(\d+)\s*\)\s*([^+()]+)/g)].map(m=>({qty:+m[1],name:m[2].trim(),size:''}));
+  const o=l.length?l:[{qty:num(x.pcs)||1,name:'',size:''}];o[0].size=H.isM(x)?'100':String(x.size||'');return o.filter(y=>y.name||y.size);
+}
+const same=(a,b)=>normAr(a)===normAr(b);
+function grpFor(x){
+  const m=(LS(GM)||{})[secKey(x)];if(m&&pgOf(m))return m;
+  if((x.only||[]).length===1){const g=D.prodGroups.find(g=>g.cl&&g.cl.id===x.only[0]);if(g)return g.id}
+  const s=H.secOf(x.c,x.sec),u=s&&(s.subs||[]).find(y=>y.id===x.sub),norm=D.prodGroups.filter(g=>!(g.cl&&g.cl.id));
+  for(const n of[u&&u.name,s&&s.name])if(n){const g=norm.find(g=>same(g.name,n));if(g)return g.id}
+  return'+';
+}
+const grpName=x=>{const s=H.secOf(x.c,x.sec),u=s&&(s.subs||[]).find(y=>y.id===x.sub);return(u&&u.name)||(s&&s.name)||'عام'};
+const lastIn=g=>D.products.filter(p=>p.groupId===g).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+function fresh(x){
+  const g=grpFor(x),like=F.lastP&&F.lastP.groupId===g?F.lastP:lastIn(g);let name=(x.name+(x.size&&!H.isM(x)?' '+x.size:'')).trim();if(nameTaken(D.products,name))name=uniqueName(D.products,name);
+  const code=String(x.code||'').trim();
+  return {code:code&&!H.isM(x)&&!codeTaken(D.products,code)?code:'',dupCode:!!code&&!H.isM(x)&&codeTaken(D.products,code),name,groupId:g,pieces:piecesOf(x),lines:[],labor:like?like.labor??'':'',transport:like?like.transport??'':'',consumer:x.price==null?'':String(x.price),discId:like&&S.discs.some(d=>d.id===like.discId)?like.discId:S.defDisc};
+}
+window.fastGo=id=>{
+  const f=flt(),sk=skip();if(!D.materials.length)return toast('أضف المواد الأولية أولاً');
+  const ids=queue().filter(x=>inF(x,f)&&(!sk[x.id]||x.id===id)).map(x=>x.id);if(!ids.length)return toast('لا يوجد أصناف');
+  F={ids,i:Math.max(0,id?ids.indexOf(id):0),done:0,last:null};open()};
+const cur=()=>H.findX(F.ids[F.i]);
+/* الصنف التالي الذي ما زال غير مكلّف */
+function step(d){let i=F.i;const free=new Set(H.state().free.map(x=>x.id));for(let n=0;n<F.ids.length;n++){i=(i+d+F.ids.length)%F.ids.length;if(free.has(F.ids[i])&&!(F.gone||{})[F.ids[i]]){F.i=i;return open()}}close();toast('✅ خلصت كل الأصناف')}
+function close(){F=null;closeModal();render()}
+function draft(){const d=drafts(),x=F.ids[F.i];if(F.p.lines.length||F.touched)d[x]=F.p;else delete d[x];LS(DR,d)}
+function open(){
+  const x=cur();if(!x)return close();const d=drafts()[x.id];F.p=d||fresh(x);F.touched=!!d;F.p.lines=(F.p.lines||[]).map(normLine);if(F.p.groupId!=='+'&&!pgOf(F.p.groupId))F.p.groupId=grpFor(x);sugs=[];
+  const left=F.ids.filter(i=>!(F.gone||{})[i]).length;
+  openModal(`<div class="mhead"><h3>تكليف سريع <small style="color:var(--mut);font-weight:500">باقي ${left}${F.done?` · أنجزت ${F.done}`:''}</small></h3><button class="btn sm" onclick="fastClose()">✕ إغلاق</button></div>
+  <div class="fhd"><div class="fnm"><input id="fs_n" aria-label="اسم المنتج" value="${esc(F.p.name)}" oninput="fastSet('name',this.value)"><small>${esc(H.where(x))}${x.code&&!H.isM(x)?` · <span dir="ltr">${esc(x.code)}</span>`:''}${x.desc?' · '+esc(x.desc):''}</small></div>
+  <button class="btn sm" onclick="fastStep(-1)">السابق</button><button class="btn sm" onclick="fastSkip()">تخطَّ</button></div>
+  ${H.isM(x)?'<div class="hint"><span>هذا الصنف سعره بالمتر: احسب المواد لعرض <b>100 سم</b> فقط.</span></div>':''}
+  ${F.p.dupCode?'<div class="hint"><span>الباركود مستخدم لمنتج آخر بالتكاليف، فلن يُنسخ لهذا المنتج.</span></div>':''}
+  <div class="ped"><div>
+    <div class="lbox"><div id="fs_sim"></div>
+    <div class="fadd"><input id="fs_m" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="المادة" placeholder="ساتان 2.2*2.4" oninput="fastType()" onkeydown="fastKey(event,1)"><input id="fs_q" class="expr" autocomplete="off" autocorrect="off" enterkeyhint="done" aria-label="الكمية" placeholder="الكمية" onkeydown="fastKey(event,2)"><button class="btn pri" onclick="fastAdd()" aria-label="إضافة المادة">+</button></div>
+    <div id="fs_s"></div><div id="fs_c"></div><div id="fs_l"></div></div>
+  </div><div>
+    <div class="grid2"><label>${'السعر'}<input id="fs_p" class="num" inputmode="decimal" autocomplete="off" value="${esc(F.p.consumer)}" oninput="fastSet('consumer',this.value)"></label>
+    <label>أجور التصنيع %<input class="num" inputmode="decimal" autocomplete="off" value="${esc(F.p.labor)}" oninput="fastSet('labor',this.value)"></label>
+    <label>أجور النقل<input class="num" inputmode="decimal" autocomplete="off" value="${esc(F.p.transport)}" oninput="fastSet('transport',this.value)"></label>
+    <label>الخصم<select onchange="fastSet('discId',this.value)">${S.discs.map(d=>`<option value="${esc(d.id)}" ${d.id===F.p.discId?'selected':''}>${esc(d.name)} ${num(d.pct)}%</option>`).join('')}</select></label></div>
+    <label>مجموعة التكاليف<select onchange="fastSet('groupId',this.value,1)">${byName(D.prodGroups).map(g=>`<option value="${esc(g.id)}" ${g.id===F.p.groupId?'selected':''}>${esc(g.name)}</option>`).join('')}<option value="+" ${F.p.groupId==='+'?'selected':''}>+ مجموعة جديدة: ${esc(grpName(x))}</option></select></label>
+    <div class="sum" id="fs_t"></div>
+    <div class="mact"><button class="btn pri" style="flex:1;min-height:52px;font-size:17px" data-save onclick="fastSave()">حفظ والتالي</button></div>
+    ${F.last?`<p class="note">آخر صنف: ${esc(F.last.name)} — <a href="#" onclick="event.preventDefault();fastEdit()">تعديله</a></p>`:''}
+  </div></div>`,true);
+  drawSim();drawChips();drawL();setTimeout(()=>$('#fs_m')?.focus({preventScroll:true}),60);
+}
+window.fastClose=()=>close();
+window.fastStep=d=>step(d);
+window.fastSkip=()=>{const id=F.ids[F.i],s=skip();s[id]=1;LS(SK,s);(F.gone||={})[id]=1;step(1)};
+window.fastSet=(k,v,re)=>{F.p[k]=v;F.touched=true;if(k==='groupId'){const m=LS(GM)||{};if(v!=='+'){m[secKey(cur())]=v;LS(GM,m)}}draft();if(re){drawChips();drawSim()}sum()};
+window.fastEdit=()=>{const id=F.last.id;F=null;closeModal();editProd(id)};
+
+/* ---------- ابدأ من صنف مثله ---------- */
+function drawSim(){
+  const x=cur(),el=$('#fs_sim');if(!el)return;if(F.p.lines.length){el.innerHTML='';return}
+  const txt=x.name+' '+(x.size||''),lp=F.lastP,l=D.products.filter(p=>(p.lines||[]).length&&!(lp&&p.id===lp.id)).map(p=>[H.near(txt,H.pText(p))+(p.groupId===F.p.groupId?.15:0),p]).filter(y=>y[0]>.2).sort((a,b)=>b[0]-a[0]).slice(0,4);
+  el.innerHTML=`<div class="fsim"><b>ابدأ من صنف مثله</b>${lp?`<button class="chip-t on" onclick="fastLike('${esc(lp.id)}')">آخر صنف: ${esc(lp.name)}</button>`:''}${l.map(([,p])=>`<button class="chip-t" onclick="fastLike('${esc(p.id)}')">${esc(p.name)} <small>${p.lines.length} مواد</small></button>`).join('')}${combo('fs_src',{opts:D.products.filter(p=>(p.lines||[]).length).map(p=>({v:p.id,l:p.name,g:pgOf(p.groupId)?.name||''})),val:'',ph:'أو ابحث عن صنف…',onPick:v=>fastLike(v)})}</div>`;
+}
+window.fastLike=id=>{const p=D.products.find(y=>y.id===id)||(F.lastP&&F.lastP.id===id?F.lastP:null);if(!p)return;F.p.lines=clean(p.lines||[]).map(normLine);F.p.labor=p.labor??'';F.p.transport=p.transport??'';if(S.discs.some(d=>d.id===p.discId))F.p.discId=p.discId;draft();const at=F.p;open();F.p=at;toast('أُخذت مواد «'+p.name+'» — غيّر المختلف فقط')};
+
+/* ---------- إدخال المادة بسطر واحد ---------- */
+let useMemo=null;
+const uses=()=>{const k=D.products;if(useMemo&&useMemo.k===k)return useMemo;const all={},by={};D.products.forEach(p=>(p.lines||[]).forEach(l=>{if(l.kind==='manual'||!l.mat)return;all[l.mat]=(all[l.mat]||0)+1;(by[p.groupId]||={})[l.mat]=(by[p.groupId][l.mat]||0)+1}));return useMemo={k,all,by}};
+const QRE=/^[\d.+\-*/()×xX÷,=٠-٩٫]+$/;
+function match(t){const w=H.toks(t);if(!w.length)return[];const u=uses(),b=u.by[F.p.groupId]||{};
+  return D.materials.map(m=>{const n=H.toks(m.name),h=normAr(m.name),g=normAr((D.matGroups.find(x=>x.id===m.groupId)||{}).name||''),c=normAr(m.code||'');let s=0;
+    for(const k of w){if(n.some(y=>y===k))s+=3;else if(/^[\d.]+$/.test(k))return null;else if(n.some(y=>y.startsWith(k)))s+=2;else if(h.includes(k))s+=1;else if(g.includes(k)||c&&c===k)s+=.5;else return null}
+    return[s-n.length*.05+Math.min(1,(b[m.id]||0)*.2)+Math.min(.5,(u.all[m.id]||0)*.05),m]}).filter(Boolean).sort((a,b)=>b[0]-a[0]).slice(0,7).map(x=>x[1])}
+/* «ساتان 2.2*2.4»: الأرقام بآخر السطر هي الكمية، إلا إذا كانت جزءاً من اسم المادة */
+function parse(t){
+  t=enDigits(t).trim();const w=t.split(/\s+/);let i=w.length;while(i>1&&QRE.test(w[i-1]))i--;
+  while(i<w.length&&!/\d/.test(w[i]))i++;
+  for(let k=w.length;k>=i;k--){const name=w.slice(0,k).join(' '),l=match(name);if(l.length)return{name,l,q:w.slice(k).join(' ')}}
+  return{name:w.slice(0,i).join(' '),l:[],q:w.slice(i).join(' ')};
+}
+window.fastType=()=>{const t=$('#fs_m').value;F.pick=null;sugI=0;if(!t.trim()){sugs=[];return drawS()}const r=parse(t);sugs=r.l;F.q=r.q;F.nm=r.name;drawS()};
+function drawS(){const el=$('#fs_s');if(!el)return;const t=$('#fs_m').value.trim();if(!t||F.pick){el.innerHTML='';return}
+  el.innerHTML=sugs.map((m,i)=>`<button class="fsg ${i===sugI?'on':''}" onmousedown="event.preventDefault()" onclick="fastPick(${i})"><b>${esc(m.name)}</b><small>${esc((D.matGroups.find(g=>g.id===m.groupId)||{}).name||'')} · ${fmt(matPrice(m.id))}${m.unit?' / '+esc(m.unit):''}</small>${F.q?`<em dir="ltr">${esc(F.q)}</em>`:''}</button>`).join('')+`<button class="fsg man" onmousedown="event.preventDefault()" onclick="fastMan()">+ بند يدوي «${esc(F.nm||t)}» <small>بسعر تكتبه</small></button>`}
+const put=(m,qx)=>{F.p.lines.push({kind:'mat',g:m.groupId,mat:m.id,qtyExpr:qx||'1'});done()};
+function done(){F.pick=null;F.q='';$('#fs_m').value='';$('#fs_q').value='';sugs=[];draft();drawS();drawSim();drawL();$('#fs_m').focus({preventScroll:true})}
+const okQ=v=>{const r=evalExpr(v);if(!isFinite(r)||!String(v).trim()){toast('صحّح الكمية');return false}return true};
+window.fastPick=i=>{const m=sugs[i];if(!m)return;if(F.q){if(!okQ(F.q)){choose(m,F.q);return}return put(m,F.q)}choose(m,'')};
+function choose(m,qx){F.pick=m;$('#fs_m').value=m.name;$('#fs_q').value=qx;drawS();$('#fs_q').focus({preventScroll:true})}
+window.fastChip=id=>{const m=getMat(id);if(m)choose(m,'')};
+window.fastMan=()=>{F.p.lines.push({kind:'manual',name:F.nm||$('#fs_m').value.trim(),price:'',qtyExpr:F.q||'1'});done();const l=document.querySelectorAll('#fs_l .fpr');l[l.length-1]?.focus()};
+window.fastAdd=()=>{const v=enDigits($('#fs_q').value.trim());if(!F.pick){if(!$('#fs_m').value.trim())return $('#fs_m').focus();if(sugs.length){if(v)F.q=v;return fastPick(sugI)}return toast('المادة غير موجودة. اختر «بند يدوي» أو صحّح الاسم')}
+  if(!v)return $('#fs_q').focus();if(okQ(v))put(F.pick,v)};
+window.fastKey=(e,n)=>{
+  if(n===1&&(e.key==='ArrowDown'||e.key==='ArrowUp')&&sugs.length){e.preventDefault();sugI=(sugI+(e.key==='ArrowDown'?1:-1)+sugs.length)%sugs.length;return drawS()}
+  if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();e.stopPropagation();
+  if(e.ctrlKey||e.metaKey)return fastSave();
+  fastAdd()};
+function drawChips(){const el=$('#fs_c');if(!el)return;const u=uses(),b=u.by[F.p.groupId]||{},l=Object.keys({...u.all}).filter(getMat).sort((x,y)=>(b[y]||0)*100+u.all[y]-(b[x]||0)*100-u.all[x]).slice(0,12);
+  el.innerHTML=l.length?`<div class="fch">${l.map(id=>`<button class="chip-t" onclick="fastChip('${esc(id)}')">${esc(getMat(id).name)}</button>`).join('')}</div>`:''}
+function drawL(){const el=$('#fs_l');if(!el)return;
+  el.innerHTML=F.p.lines.length?F.p.lines.map((l,i)=>`<div class="fl"><div class="g">${l.kind==='manual'?`<input aria-label="اسم البند" value="${esc(l.name)}" placeholder="اسم البند" oninput="fastL(${i},'name',this.value)">`:`<b>${esc(getMat(l.mat)?.name||'مادة محذوفة')}</b>`}</div>${l.kind==='manual'?`<input class="num fpr" inputmode="decimal" aria-label="السعر" placeholder="السعر" value="${esc(l.price)}" oninput="fastL(${i},'price',this.value)">`:''}<input class="expr" aria-label="الكمية" autocomplete="off" value="${esc(l.qtyExpr)}" oninput="fastL(${i},'qtyExpr',this.value)"><span class="v" id="fsv${i}"></span><button class="ico" aria-label="حذف" onclick="fastDel(${i})">✕</button></div>`).join(''):'<div class="empty" style="padding:14px">اكتب أول مادة فوق</div>';sum()}
+window.fastL=(i,k,v)=>{F.p.lines[i][k]=v;draft();sum()};
+window.fastDel=i=>{F.p.lines.splice(i,1);draft();drawL();drawSim()};
+function sum(){
+  if(!$('#fs_t'))return;F.p.lines.forEach((l,i)=>{const v=lineVal(l),e=$('#fsv'+i);if(e){e.textContent=v.bad?'خطأ':fmt(v.total);e.classList.toggle('badc',v.bad)}});
+  const c=calc(F.p),g=pgOf(F.p.groupId),st=status(F.p,c);
+  $('#fs_t').innerHTML=`<div class="r"><span>التكلفة</span><b>${fmt(c.cost)}</b></div><div class="r"><span>بعد الخصم</span><b>${fmt(c.whole)}</b></div><div class="r"><span>الربح</span><b>${st==='np'?'—':`${fmt(c.profit)} (${fmtP(c.pct)})`}</b></div>${st==='low'&&c.cost>0?`<div class="r"><span>⚠️ أقل من الحد (${num(g&&g.minProfit)}%)</span></div>`:''}`;
+}
+window.fastSave=()=>{
+  const x=cur(),p=F.p;if(!x)return;
+  if($('#fs_m').value.trim())return toast('أضف المادة المكتوبة أولاً، أو امسحها');
+  p.lines=p.lines.filter(l=>l.kind==='manual'?(String(l.name).trim()||num(l.price)):l.mat);
+  if(!p.lines.length)return toast('أضف مادة واحدة على الأقل');
+  if(p.lines.some(l=>lineVal(l).bad))return toast('صحّح الكمية الخاطئة');
+  if(p.lines.some(l=>l.kind==='manual'&&!num(l.price)))return toast('اكتب سعر البند اليدوي');
+  p.name=p.name.trim();if(!p.name)return toast('اكتب اسم المنتج');if(nameTaken(D.products,p.name))return toast('يوجد منتج بنفس الاسم');
+  if(p.code&&codeTaken(D.products,p.code)){p.code=''}
+  if(p.groupId==='+'){const n=grpName(x),e=D.prodGroups.find(g=>!(g.cl&&g.cl.id)&&same(g.name,n)),o=e||Store.save('prodGroups',{name:n,minProfit:0});p.groupId=o.id;const m=LS(GM)||{};m[secKey(x)]=o.id;LS(GM,m)}
+  const o=clean(p);delete o.dupCode;const s=Store.save('products',o);
+  /* الربط بالقوائم فوراً، ويعمل بدون إنترنت */
+  const w=Math.round(num(p.consumer)*100)/100,ch=w>0&&w!==x.price;
+  H.writeItems([[x.id,ch?H.take(x,w,s):{cid:s.id,cc:s.code||'',hp:null,nl:null}]],ch?[[x,x.price,w]]:[]).catch(err);
+  const d=drafts();delete d[x.id];LS(DR,d);const k=skip();if(k[x.id]){delete k[x.id];LS(SK,k)}
+  (F.gone||={})[x.id]=1;F.done++;F.last={id:s.id,name:s.name};F.lastP=s;setTimeout(()=>{if(F&&F.p&&document.activeElement?.dataset?.cb!=='fs_src'){useMemo=null;drawSim();drawChips()}},500);useMemo=null;toast('✓ '+s.name);step(1)};
+const css=document.createElement('style');css.textContent=`.fnm input,.fadd input,.fl input,.fsim .cbi{border:1px solid var(--bd);border-radius:11px;padding:9px 11px;background:#fff;color:var(--txt);box-sizing:border-box}.fnm input:focus,.fadd input:focus,.fl input:focus,.fsim .cbi:focus{outline:2px solid var(--pri2);outline-offset:-1px}.fsim .cbi{width:100%}.fhd{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap}.fnm{flex:1 1 240px;min-width:0}.fnm input{width:100%;font-weight:800;font-size:18px}.fnm small{color:var(--mut)}.fadd{display:grid;grid-template-columns:minmax(0,1fr) 120px 52px;gap:8px}.fadd input{min-height:50px;width:100%;margin:0}.fadd .expr,.fl .expr{direction:ltr;text-align:center}.fadd .btn{font-size:22px;padding:0}.fsg{display:flex;gap:10px;align-items:center;width:100%;text-align:start;min-height:46px;padding:6px 12px;margin-top:4px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:inherit;cursor:pointer}.fsg.on{border-color:var(--pri);background:#eef4ff}.fsg small{color:var(--mut)}.fsg em{margin-inline-start:auto;font-style:normal;font-weight:800}.fsg.man{border-style:dashed}.fch{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.fsim{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.fsim b{flex:1 0 100%}.fsim .cb{flex:1 1 180px}.fl{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd)}.fl .g{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.fl input{width:100px;margin:0}.fl .g input{width:100%}.fl .v{width:74px;text-align:end;font-variant-numeric:tabular-nums;font-weight:700}@media(max-width:600px){.fadd{grid-template-columns:minmax(0,1fr) 84px 46px}.fl input{width:76px}.fl .v{width:62px}}`;document.head.append(css);
+if(view==='fast')render();
+})();
+</script>
+<script>
+/* ===== العمل بدون إنترنت: تحضير الجهاز، وحالة رفع التعديلات ===== */
+(()=>{
+if(!USE_FB)return;
+const KEY='offline_ready',can='serviceWorker'in navigator;
+let reg=null,regErr='',step='',res=null,pill=null;
+const css=document.createElement('style');css.textContent='.netp{position:fixed;z-index:60;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#7c2d12;color:#fff;border-radius:20px;padding:7px 16px;font-size:14px;font-weight:700;pointer-events:none;white-space:nowrap}.netp.go{background:#1e3a5f}.netp.ok{background:#166534}.netp[hidden]{display:none}@media print{.netp{display:none}}.offl{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}.offl li{display:flex;gap:8px;align-items:flex-start}.offl i{font-style:normal;font-weight:800;flex:none;width:20px;text-align:center}';document.head.append(css);
+const show=(t,c)=>{if(!pill){pill=document.createElement('div');pill.className='netp';pill.setAttribute('role','status');document.body.append(pill)}pill.hidden=!t;pill.className='netp '+(c||'');pill.textContent=t||''};
+const wait=(p,ms)=>Promise.race([p.then(()=>true),new Promise(r=>setTimeout(r,ms,false))]);
+let hideT=0;
+/* لما يرجع النت: منستنى لحد ما ينرفع كل شي، ومنقول للمستخدم */
+async function net(){
+  clearTimeout(hideT);
+  if(!navigator.onLine)return show('بدون إنترنت · شغلك ينحفظ على الجهاز');
+  if(!uid||!fs.waitForPendingWrites)return show('');
+  const p=fs.waitForPendingWrites().catch(()=>{});
+  const was=pill&&!pill.hidden;
+  if(!await wait(p,was?50:4000)){if(!navigator.onLine)return;show('جارِ رفع شغلك… لا تُغلق البرنامج','go');await p;if(!navigator.onLine)return}
+  else if(!was)return show('');
+  show('تم رفع كل شغلك ✓','ok');hideT=setTimeout(()=>show(''),4000);
+  if((S.sq||{}).on&&window.qsSyncNow)qsSyncNow();
+}
+addEventListener('online',()=>setTimeout(net,800));addEventListener('offline',net);
+firebase.auth().onAuthStateChanged(()=>setTimeout(net,1500));
+if(can)navigator.serviceWorker.register('sw.js').then(r=>reg=r,e=>regErr=String(e&&e.message||e));
+
+const askSw=async()=>{const r=await wait2(navigator.serviceWorker.ready,30000);if(!r||!r.active)throw Error('sw');return new Promise((ok,no)=>{const c=new MessageChannel;c.port1.onmessage=e=>ok(e.data);setTimeout(()=>no(Error('timeout')),90000);r.active.postMessage('fill',[c.port2])})};
+const wait2=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms,null))]);
+const set=t=>{step=t;draw()};
+window.offPrep=async()=>{
+  if(step)return;if(!navigator.onLine)return toast('التحضير يحتاج إنترنت');
+  res=[];const add=(ok,t)=>res.push([ok,t]);
+  try{
+    set('جارِ حفظ البرنامج…');
+    if(!can)add(0,'هذا المتصفح لا يدعم العمل بدون إنترنت. افتح البرنامج من Safari أو Chrome.');
+    else if(regErr)add(0,'ملف sw.js غير مرفوع على GitHub بجانب index.html. ارفعه ثم أعد فتح البرنامج.');
+    else try{const bad=(await askSw()),b=bad.filter(x=>x!=='font');add(!b.length,b.length?'لم تُحفظ بعض الملفات: '+b.join('، '):'البرنامج محفوظ على الجهاز')}catch(e){add(0,'تعذّر حفظ البرنامج. أعد فتح الصفحة وجرّب من جديد.')}
+    set('جارِ رفع تعديلاتك…');
+    const up=!fs.waitForPendingWrites||await wait(fs.waitForPendingWrites(),30000);add(up,up?'كل تعديلاتك مرفوعة':'توجد تعديلات لم تُرفع بعد. انتظر قليلاً وجرّب من جديد.');
+    set('جارِ حفظ البيانات…');
+    try{
+      const o={source:'server'},n={};
+      for(const c of COLS)n[c]=(await userDoc().collection(c).get(o)).docs.length;
+      await userDoc().collection('history').get(o);await userDoc().collection('meta').doc('settings').get(o);
+      add(1,`بيانات التكاليف محفوظة: ${n.products||0} منتج و${n.materials||0} مادة`);
+    }catch(e){add(0,'تعذّر تحميل بيانات التكاليف. تأكد من الإنترنت.')}
+    if(window.plOwner&&plOwner())try{const r=fs.collection('pl').doc('main');let k=0;for(const c of['co','products','clients','codes','issued','log'])k+=(await r.collection(c).get({source:'server'})).docs.length;add(1,'بيانات قوائم الأسعار محفوظة')}catch(e){add(0,'تعذّر تحميل بيانات القوائم')}
+    try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(_){}
+    if(res.every(x=>x[0]))try{localStorage.setItem(KEY,String(Date.now()))}catch(_){}
+  }finally{set('')}
+};
+const when=()=>{const t=+(localStorage.getItem(KEY)||0);if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`};
+const body=()=>{const w=when(),all=res&&res.length&&res.every(x=>x[0]);return `<p class="note" style="margin:0 0 10px">قبل السفر، ومع وجود إنترنت، اضغط الزر على <b>نفس الجهاز ومن نفس الأيقونة</b> التي ستعمل منها.</p>
+  <button class="btn pri" onclick="offPrep()" ${step?'disabled':''}>${step||'حضّر هذا الجهاز للعمل بدون إنترنت'}</button>
+  ${res&&res.length?`<ul class="offl">${res.map(([k,t])=>`<li><i style="color:${k?'#166534':'#b91c1c'}">${k?'✓':'✕'}</i><span>${esc(t)}</span></li>`).join('')}</ul>`:''}
+  ${!step&&all?'<b style="color:#166534">الجهاز جاهز. جرّبه الآن بوضع الطيران قبل السفر.</b>':!step&&res&&res.length?'<b style="color:#b91c1c">الجهاز غير جاهز بعد.</b>':w?`<p class="note" style="margin:10px 0 0">آخر تحضير: <span dir="ltr">${w}</span></p>`:''}`};
+const draw=()=>{const x=$('#offb');if(x)x.innerHTML=body()};
+const _v=V.set;V.set=function(){return _v.apply(this,arguments).replace('<div class="dgrid"><div>',`<div class="dgrid"><div><div class="card setsec"><h3>✈️ العمل بدون إنترنت</h3><div id="offb">${body()}</div></div>`)};
 })();
 </script>
 </body>

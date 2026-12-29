@@ -2837,7 +2837,7 @@ if(USE_FB)firebase.auth().onAuthStateChanged(u=>{if(!u){if(sqAuth)sqAuth.signOut
 <script>
 /* ===== قوائم الأسعار: الأسعار بتنزل من هون للقوائم، والموظفين ===== */
 (function(){
-const P={co:{},products:{},clients:{}},fresh={co:0,products:0,clients:0,cost:0};let role='',subs=[],staff=[],tab='',sel=new Set(),busyR=false,tmr=0,lastCo='a',asked=false;
+const P={co:{},products:{},clients:{}},fresh={co:0,products:0,clients:0,cost:0};let role='',subs=[],staff=[],tab='',sel=new Set(),busyR=false,held=false,tmr=0,lastCo='a',asked=false;
 const root=()=>fs.collection('pl').doc('main');
 const today=()=>dayKey(),uidn=()=>Math.random().toString(36).slice(2,10);
 const shard=id=>{let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return id[0]+'_'+h%12};
@@ -2890,7 +2890,7 @@ const take=(x,want,p)=>({cid:p.id,cc:codeOf(p),price:want,prev:x.price==null?nul
 
 /* أي سعر انحفظ بالتكاليف بينزل للأصناف المربوطة، والمتطابق بالباركود والسعر بينربط لحاله */
 async function reconcile(){
-  if(!allFresh()||busyR)return;busyR=true;
+  if(held||!allFresh()||busyR)return;busyR=true;
   try{
     const ups=[],logs=[],byCode=new Map(),byId=new Map();
     D.products.forEach(p=>{byId.set(p.id,p);const c=codeOf(p);if(c&&!plCl(p.groupId))byCode.set(c,byCode.has(c)?null:p)});
@@ -3119,7 +3119,7 @@ window.plStOn=(m,on)=>run(fs.collection('staff').doc(m).set({on},{merge:true}).t
 window.plStDel=m=>{if(confirm('حذف هذا الموظف من القوائم؟'))run(fs.collection('staff').doc(m).delete().then(()=>toast('تم الحذف')))};
 window.plStPw=m=>{if(confirm('سيصل رابط تغيير كلمة المرور إلى '+m+'. متابعة؟'))run(firebase.auth().sendPasswordResetEmail(m).then(()=>toast('تم إرسال الرابط')))};
 const css=document.createElement('style');css.textContent='#plh{position:fixed;top:env(safe-area-inset-top,0px);bottom:0;left:0;right:230px;z-index:15;background:var(--bg)}#plh[hidden]{display:none}#plh iframe{border:0;width:100%;height:100%;display:block}body.plon{overflow:hidden}body.plon main{visibility:hidden}@media(max-width:860px){#plh{right:0}}.plr{cursor:default;flex-wrap:wrap;gap:8px}.plr>input,.plg input{width:22px;height:22px;flex:none}.plr .rmain{flex:1 1 200px;min-width:0}.plb{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.plp{direction:rtl;font-variant-numeric:tabular-nums}.plg{display:flex;gap:10px;align-items:center;font-weight:800;margin:14px 0 4px;cursor:pointer}';document.head.appendChild(css);
-window.__pl={P,state,reconcile,writeItems,take,where,lname,isM,near,pText,coOf,secOf,codeOf,findX,rr,toks,clList,get role(){return role},LI};
+window.__pl={hold(v){held=v;if(!v)soon()},P,state,reconcile,writeItems,take,where,lname,isM,near,pText,coOf,secOf,codeOf,findX,rr,toks,clList,get role(){return role},LI};
 })();
 </script>
 <script>
@@ -3285,6 +3285,77 @@ window.fastSave=()=>{
   (F.gone||={})[x.id]=1;F.done++;F.last={id:s.id,name:s.name};F.lastP=s;setTimeout(()=>{if(F&&F.p&&document.activeElement?.dataset?.cb!=='fs_src'){useMemo=null;drawSim();drawChips()}},500);useMemo=null;toast('✓ '+s.name);step(1)};
 const css=document.createElement('style');css.textContent=`.fnm input,.fadd input,.fl input,.fsim .cbi{border:1px solid var(--bd);border-radius:11px;padding:9px 11px;background:#fff;color:var(--txt);box-sizing:border-box}.fnm input:focus,.fadd input:focus,.fl input:focus,.fsim .cbi:focus{outline:2px solid var(--pri2);outline-offset:-1px}.fsim .cbi{width:100%}.fhd{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap}.fnm{flex:1 1 240px;min-width:0}.fnm input{width:100%;font-weight:800;font-size:18px}.fnm small{color:var(--mut)}.fadd{display:grid;grid-template-columns:minmax(0,1fr) 120px 52px;gap:8px}.fadd input{min-height:50px;width:100%;margin:0}.fadd .expr,.fl .expr{direction:ltr;text-align:center}.fadd .btn{font-size:22px;padding:0}.fsg{display:flex;gap:10px;align-items:center;width:100%;text-align:start;min-height:46px;padding:6px 12px;margin-top:4px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:inherit;cursor:pointer}.fsg.on{border-color:var(--pri);background:#eef4ff}.fsg small{color:var(--mut)}.fsg em{margin-inline-start:auto;font-style:normal;font-weight:800}.fsg.man{border-style:dashed}.fch{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.fsim{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.fsim b{flex:1 0 100%}.fsim .cb{flex:1 1 180px}.fl{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd)}.fl .g{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.fl input{width:100px;margin:0}.fl .g input{width:100%}.fl .v{width:74px;text-align:end;font-variant-numeric:tabular-nums;font-weight:700}@media(max-width:600px){.fadd{grid-template-columns:minmax(0,1fr) 84px 46px}.fl input{width:76px}.fl .v{width:62px}}`;document.head.append(css);
 if(view==='fast')render();
+})();
+</script>
+<script>
+/* ===== نسخة احتياطية واحدة: التكاليف + قوائم الأسعار ===== */
+(()=>{
+const LC=['co','products','clients','codes','issued','log'],INFO='costing_lastbackup_info';
+const root=()=>fs.collection('pl').doc('main'),own=()=>USE_FB&&window.plOwner&&plOwner();
+const nItems=l=>Object.values(l.products||{}).reduce((n,d)=>n+Object.values(d.items||{}).filter(Boolean).length,0);
+const nCl=l=>Object.values(l.clients||{}).filter(x=>x&&x.name).length;
+let busyB=false;
+async function readLists(){
+  const o={};for(const c of LC){const r=root().collection(c),q=navigator.onLine?await r.get({source:'server'}):await r.get();o[c]={};q.docs.forEach(d=>{o[c][d.id]=d.data()})}
+  return o}
+const dl=f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)};
+const saved=(b,ok)=>{try{localStorage.setItem(BAK_KEY,String(Date.now()));localStorage.setItem(INFO,b.lists?'1':'')}catch(_){}toast(ok);if(view==='set')render()};
+async function give(file,b,ok){
+  if(hasCamera()&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'نسخة احتياطية'});saved(b,ok)}
+    catch(e){if(e.name==='AbortError')return toast('لم تُحفظ النسخة');
+      /* المتصفح بدو لمسة جديدة بعد التجهيز */
+      window.bakGo=()=>{closeModal();give(file,b,ok)};window.bakDl=()=>{closeModal();dl(file);saved(b,ok)};
+      openModal(`<div class="mhead"><h3>النسخة جاهزة</h3><button class="btn sm" onclick="closeModal()">✕ إغلاق</button></div><p>${esc(ok)}</p><div class="mact"><button class="btn pri" style="flex:1" onclick="bakGo()">حفظ الملف</button><button class="btn" onclick="bakDl()">تنزيل مباشر</button></div>`)}
+  }else{dl(file);saved(b,ok)}
+}
+makeBackup=async function(){
+  if(busyB)return;busyB=true;
+  try{
+    const data={};COLS.forEach(c=>data[c]=clean(D[c]||[]));
+    const b={app:'almaamoun-costs',version:2,created:new Date().toISOString(),user:(USE_FB&&firebase.auth().currentUser?.email)||'local',
+      counts:Object.fromEntries(COLS.map(c=>[c,data[c].length])),settings:clean(S),images:clean(IMG),scratch:loadScratch(),data};
+    let why='';
+    if(own()){toast('جارِ تجهيز النسخة…');try{b.lists=await readLists();if(!Object.keys(b.lists.products).length&&__pl.LI().length)throw Error('empty')}catch(e){console.error(e);delete b.lists;why='تعذّر قراءة قوائم الأسعار. تأكد من الإنترنت.'}}
+    else why='قوائم الأسعار غير مفعّلة على هذا الحساب، أو لم تُحمَّل بعد.';
+    if(why&&!confirm(why+'\n\nالنسخة ستكون للتكاليف فقط، بدون القوائم. متابعة؟'))return;
+    const d=new Date(),p=n=>String(n).padStart(2,'0');
+    const name=`backup-${b.lists?'full':'costs-only'}-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}.json`;
+    const file=new File([JSON.stringify(b)],name,{type:'application/json'});
+    await give(file,b,b.lists?`النسخة فيها ${data.products.length} منتج بالتكاليف، و${nItems(b.lists)} صنف و${nCl(b.lists)} عميل بالقوائم`:`نسخة للتكاليف فقط: ${data.products.length} منتج`);
+  }catch(e){err(e)}finally{busyB=false}
+};
+/* القوائم بترجع متل النسخة بالضبط: المستند الزايد بينحذف، والباقي بينكتب كامل */
+async function writeLists(l){
+  const ops=[];
+  for(const c of LC){const have=(await root().collection(c).get({source:'server'})).docs.map(d=>d.id),w=l[c]||{};
+    Object.keys(w).forEach(id=>ops.push([root().collection(c).doc(id),w[id]]));have.filter(id=>!(id in w)).forEach(id=>ops.push([root().collection(c).doc(id),null]))}
+  for(let i=0;i<ops.length;i+=20){const b=fs.batch();ops.slice(i,i+20).forEach(([r,v])=>v===null?b.delete(r):b.set(r,v));await b.commit()}
+}
+restoreBackup=async function(inp){
+  const f=inp.files[0];inp.value='';if(!f)return;let held=false;
+  try{
+    let b;try{b=JSON.parse(await f.text())}catch(_){throw new Error('الملف تالف أو ليس نسخة احتياطية')}
+    if(b&&!b.app&&b.co&&b.products)throw new Error('هذه نسخة قوائم الأسعار وحدها.\nاسترجعها من: برنامج القوائم ← الشركة ← نسخة احتياطية.');
+    if(!b||b.app!=='almaamoun-costs'||!b.data)throw new Error('هذا الملف ليس نسخة احتياطية من البرنامج');
+    const L=b.lists&&LC.every(c=>b.lists[c]&&typeof b.lists[c]==='object')?b.lists:null;
+    if(b.lists&&!L)throw new Error('جزء القوائم ناقص في هذا الملف، ولم يتغيّر شيء');
+    if(L&&!own())throw new Error('النسخة فيها قوائم الأسعار، وهي غير جاهزة على هذا الحساب.\nافتح «مزامنة قوائم الأسعار» أولاً ثم أعد المحاولة.');
+    if(L&&!navigator.onLine)throw new Error('استرجاع النسخة يحتاج إنترنت.\nلم يتغيّر شيء.');
+    const lines=COLS.map(c=>`• ${(b.data[c]||[]).length} ${COL_AR[c]}`).join('\n')+(L?`\n• ${nItems(L)} صنف و${nCl(L)} عميل بقوائم الأسعار`:'\n\nهذه النسخة للتكاليف فقط. قوائم الأسعار لن تتغيّر.');
+    if(!confirm(`نسخة احتياطية بتاريخ ${new Date(b.created).toLocaleString('en-GB')}\n${lines}\n\n⚠️ سيتم حذف البيانات الحالية واستبدالها بهذه النسخة. متابعة؟`))return;
+    if(!confirm('تأكيد أخير: استرجاع النسخة الاحتياطية الآن؟'))return;
+    toast('جارِ الاسترجاع… لا تُغلق البرنامج');
+    if(L){__pl.hold(true);held=true;await writeLists(L)}
+    const data={};COLS.forEach(c=>data[c]=Array.isArray(b.data[c])?b.data[c]:[]);
+    await replaceAll(data,b.settings||{});
+    if(b.images){['logo','icon'].forEach(k=>saveImg(k,b.images[k]||null))}
+    if(b.scratch)try{localStorage.setItem(SCR_KEY,JSON.stringify(b.scratch))}catch(_){}
+    toast(L?'رجعت التكاليف والقوائم بنجاح':'رجعت التكاليف بنجاح');
+  }catch(e){err(e)}finally{if(held)setTimeout(()=>__pl.hold(false),4000)}
+};
+const _c=backupCard;backupCard=function(){let i='';try{i=localStorage.getItem(INFO);if(i==null&&localStorage.getItem(BAK_KEY))i=''}catch(_){}
+  return _c().replace(/نسخة كاملة من كل البيانات:[^<]*/,'ملف واحد فيه <b>التكاليف وقوائم الأسعار</b>: المواد والمنتجات والموردين، وأصناف الشركتين والعملاء والباركودات والسجل. احفظه في مكان آمن (iCloud أو Google Drive أو الإيميل).').replace(/(آخر نسخة من هذا الجهاز: [^<]*)/,(m)=>m+(i?' · التكاليف والقوائم':' · <b class="badc">التكاليف فقط، خذ نسخة جديدة</b>'))};
 })();
 </script>
 <script>

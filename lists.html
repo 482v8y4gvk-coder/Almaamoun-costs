@@ -568,7 +568,7 @@ addsec(){setCo({secs:[...co().secs,{id:uid(),name:'مجموعة جديدة',subs
 upsec(e){const s=[...co().secs],i=+e.dataset.v;[s[i-1],s[i]]=[s[i],s[i-1]];setCo({secs:s});render()},
 delsec(e){const s=structuredClone(co().secs),i=+e.dataset.v,u=e.dataset.u,t=u!=null?s[i].subs[u]:s[i],n=items().filter(p=>p.sec===t.id||p.sub===t.id).length;if(u!=null)return A.subdel({dataset:{v:t.id}});if(t.cg)return A.grpdel({dataset:{v:t.id}});if(n)return toast(`في ${n} منتج بهالمجموعة، انقلهم أول`);s.splice(i,1);setCo({secs:s});render()},
 wipe(){ask('مسح الأمثلة','رح تنمسح المنتجات والعملاء التجريبية من الشركتين. أي شي أضفته أنت بيضل.','امسح',()=>{for(const c of['a','b']){const by={};items(c).filter(p=>p.demo).forEach(p=>(by[ppath(p.id)]||={})[p.id]=null);for(const k in by)put(k,{items:by[k]});clients(c).filter(x=>x.demo).forEach(x=>['clients','codes','issued'].forEach(k=>S[k][x.id]&&drop(k+'/'+x.id)))}ui.cl=null})},
-bak(){save(`نسخة قوائم الأسعار ${today()}.json`,new Blob([JSON.stringify(S)]))},rest(){pick('.json',async f=>{let d;try{d=JSON.parse(await f.text());d.log||={};if(!COLL.every(k=>isO(d[k])))throw 0}catch{return toast('الملف مش نسخة احتياطية من هالبرنامج')}ask('استرجاع النسخة','بيانات النسخة رح تحل محل نفس المنتجات والعملاء الموجودين حالياً.','استرجع',()=>{COLL.forEach(k=>Object.entries(d[k]).forEach(([id,v])=>put(k+'/'+id,v)));toast('رجعت النسخة. خلّي الصفحة مفتوحة شوي لحد ما تنرفع')})})}
+bak(){save(`نسخة قوائم الأسعار ${today()}.json`,new Blob([JSON.stringify(S)]))},rest(){pick('.json',async f=>{let d;try{d=JSON.parse(await f.text());if(d.app==='almaamoun-costs'&&d.lists)d=d.lists;d.log||={};if(!COLL.every(k=>isO(d[k])))throw 0}catch{return toast('الملف مش نسخة احتياطية من هالبرنامج')}ask('استرجاع النسخة','بيانات النسخة رح تحل محل نفس المنتجات والعملاء الموجودين حالياً.','استرجع',()=>{COLL.forEach(k=>Object.entries(d[k]).forEach(([id,v])=>put(k+'/'+id,v)));toast('رجعت النسخة. خلّي الصفحة مفتوحة شوي لحد ما تنرفع')})})}
 };
 const editSteps=(k,f)=>{const c=client(ui.cl);put('clients/'+c.id,k?{g:{[k]:{steps:f(c.g[k].steps)}}}:{steps:f(c.steps)});render()};
 function bulkCalc(form){const f=new FormData(form),v=num(f.get('v')),[s,u]=String(f.get('sec')).split('|');if(!v)return[];const n=x=>Math.max(0,round(ST[f.get('t')][1](x,v),+f.get('r'),'near'));return items().filter(p=>p.price!=null&&!p.cid&&(s?p.sec===s:!priv(p))&&(!u||p.sub===u)).map(p=>{const sz={};for(const w in p.sz||{})if(p.sz[w]?.price!=null)sz[w]={price:n(p.sz[w].price)};return[p,n(p.price),Object.keys(sz).length?sz:null]}).filter(([p,x])=>x!==p.price)}
@@ -1000,5 +1000,6 @@ const start=d=>{if(d?.ui)ui={...ui,...d.ui};boot()};
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
+<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
 </html>

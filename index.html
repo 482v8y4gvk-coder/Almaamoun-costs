@@ -870,14 +870,14 @@ function normLine(l){
 function editProd(id,temp){
   if(!D.prodGroups.length){go('cost');return toast('أضف مجموعة تكاليف أولاً')}
   const p=id?D.products.find(x=>x.id===id):null;
-  E=temp?temp:p?clean(p):{code:'',name:'',groupId:(selPG&&pgOf(selPG))?selPG:byName(D.prodGroups)[0].id,pieces:[{qty:1,name:'',size:''}],lines:[],labor:'',transport:'',consumer:'',discId:S.defDisc};
+  E=temp?temp:p?clean(p):window.fastE?window.fastE:{code:'',name:'',groupId:(selPG&&pgOf(selPG))?selPG:byName(D.prodGroups)[0].id,pieces:[{qty:1,name:'',size:''}],lines:[],labor:'',transport:'',consumer:'',discId:S.defDisc};
   E.lines=(E.lines||[]).map(normLine);E.pieces=E.pieces||[];
   if(!E.discId||!S.discs.find(d=>d.id===E.discId))E.discId=S.defDisc;
   openModal(`<div class="mhead"><h3>${temp?'🧪 تكليف مؤقت':id?'تعديل منتج':'منتج جديد'}</h3><button class="btn sm" onclick="closeProd()">✕ إغلاق${kb('close')}</button></div>
   ${temp?`<div class="tempbar">هذه نسخة للتجربة${E._srcName?` من «${esc(E._srcName)}»`:''} — أي تعديل هنا لا يغيّر المنتجات الأساسية، ويُحفظ تلقائياً على هذا الجهاز.</div>`:''}
   <div class="grid3"><label>كود / باركود المنتج${codeInput('f_code',E.code,'E.code=this.value')}</label>
   <label>اسم المنتج<input id="f_name" value="${esc(E.name)}" oninput="E.name=this.value"></label>
-  <label>مجموعة التكاليف${combo('p_g',{opts:gOpts(D.prodGroups),val:E.groupId,onPick:v=>{E.groupId=v;upd()}})}</label></div>
+  <label>مجموعة التكاليف${combo('p_g',{opts:(!id&&!temp&&window.fastE&&window.fastOpts?fastOpts():[]).concat(gOpts(D.prodGroups)),val:E.groupId,onPick:v=>{E.groupId=v;upd()}})}</label></div>
   <div class="ped"><div>
     <div class="lbox"><div class="boxt"><span>القطع والقياسات <small id="pcnt" style="color:var(--mut);font-weight:500"></small></span><button class="btn sm" onclick="E.pieces.push({qty:1,name:'',size:''});drawPieces()">+ قطعة${kb('addPiece')}</button></div>
     <div id="pieces"></div></div>
@@ -904,7 +904,7 @@ function editProd(id,temp){
     ${id?`<button class="btn" onclick="dupProd()">نسخ</button><button class="btn" onclick="closeProd();startTemp('${id}')">🧪 تكليف مؤقت</button><button class="btn" onclick="openHist('p','${id}')">📈 السجل</button><button class="btn red" onclick="delProd('${id}')">حذف</button>`:''}</div>`}</div>
   </div>`,true);
   drawPieces();drawLines();
-  if(!id)setTimeout(()=>$('#f_code').focus(),50);
+  if(!id&&!window.fastE)setTimeout(()=>$('#f_code').focus(),50);
 }
 function drawPieces(){
   $('#pieces').innerHTML=E.pieces.length?'<div class="pc ph2"><span>العدد</span><span>اسم القطعة</span><span>المقاس</span><span></span></div>'+E.pieces.map((x,i)=>`<div class="pc">
@@ -3129,6 +3129,7 @@ const H=window.__pl;if(!H)return;
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(_){return null}};
 const SK='fast_skip',DR='fast_draft',GM='fast_groups',SEC='fast_filter';
 const skip=()=>LS(SK)||{},drafts=()=>LS(DR)||{};
+const same=(a,b)=>normAr(a)===normAr(b);
 let F=null,showSk=false,sugI=0,sugs=[];
 const secKey=x=>x.c+'|'+(x.sec||'')+'|'+(x.sub||'');
 /* الدور بترتيب القوائم نفسها */
@@ -3162,7 +3163,6 @@ function piecesOf(x){
   const l=[...String(x.desc||'').matchAll(/\(\s*(\d+)\s*\)\s*([^+()]+)/g)].map(m=>({qty:+m[1],name:m[2].trim(),size:''}));
   const o=l.length?l:[{qty:num(x.pcs)||1,name:'',size:''}];o[0].size=H.isM(x)?'100':String(x.size||'');return o.filter(y=>y.name||y.size);
 }
-const same=(a,b)=>normAr(a)===normAr(b);
 function grpFor(x){
   const m=(LS(GM)||{})[secKey(x)];if(m&&pgOf(m))return m;
   if((x.only||[]).length===1){const g=D.prodGroups.find(g=>g.cl&&g.cl.id===x.only[0]);if(g)return g.id}
@@ -3172,10 +3172,18 @@ function grpFor(x){
 }
 const grpName=x=>{const s=H.secOf(x.c,x.sec),u=s&&(s.subs||[]).find(y=>y.id===x.sub);return(u&&u.name)||(s&&s.name)||'عام'};
 const lastIn=g=>D.products.filter(p=>p.groupId===g).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+/* بيانات برنامج العروض من صنف القوائم نفسه، والباقي (الخصومات والمجموعة) يأخذه البرنامج من آخر منتج بنفس المجموعة */
+function sqOf(x,g,like){
+  const q={},s=H.secOf(x.c,x.sec),u=s&&(s.subs||[]).find(y=>y.id===x.sub),gn=g==='+'?grpName(x):(pgOf(g)||{}).name||'',d=String(x.desc||'').trim();
+  if(u&&!same(u.name,gn))q.subAr=u.name;if(d)q[/\(\s*\d+\s*\)/.test(d)?'contentsAr':'notesAr']=d;if(x.en)q.name=x.en;
+  if(H.isM(x)){q.measurements=(x.wid||[]).join(',');q.baseSize='100'}else if(x.size)q.measurements=String(x.size);
+  for(const[a,e]of[['subAr','sub'],['contentsAr','contents'],['notesAr','notes']])if(q[a]){const m=D.products.find(p=>p.sq&&String(p.sq[a]||'').trim()===q[a].trim()&&String(p.sq[e]||'').trim());if(m)q[e]=m.sq[e]}
+  if(like&&like.sq)['wp','pp','ep','group'].forEach(k=>{if(String(like.sq[k]??'').trim())q[k]=like.sq[k]});return q}
+const codeBad=x=>{const c=String(x.code||'').trim();return !!c&&!H.isM(x)&&codeTaken(D.products,c)};
 function fresh(x){
   const g=grpFor(x),like=F.lastP&&F.lastP.groupId===g?F.lastP:lastIn(g);let name=(x.name+(x.size&&!H.isM(x)?' '+x.size:'')).trim();if(nameTaken(D.products,name))name=uniqueName(D.products,name);
   const code=String(x.code||'').trim();
-  return {code:code&&!H.isM(x)&&!codeTaken(D.products,code)?code:'',dupCode:!!code&&!H.isM(x)&&codeTaken(D.products,code),name,groupId:g,pieces:piecesOf(x),lines:[],labor:like?like.labor??'':'',transport:like?like.transport??'':'',consumer:x.price==null?'':String(x.price),discId:like&&S.discs.some(d=>d.id===like.discId)?like.discId:S.defDisc};
+  return {code:code&&!H.isM(x)&&!codeBad(x)?code:'',name,groupId:g,pieces:piecesOf(x),lines:[],labor:like?like.labor??'':'',transport:like?like.transport??'':'',consumer:x.price==null?'':String(x.price),discId:like&&S.discs.some(d=>d.id===like.discId)?like.discId:S.defDisc,toQuote:!!(like&&like.toQuote),sq:sqOf(x,g,like)};
 }
 window.fastGo=id=>{
   const f=flt(),sk=skip();if(!D.materials.length)return toast('أضف المواد الأولية أولاً');
@@ -3184,37 +3192,32 @@ window.fastGo=id=>{
 const cur=()=>H.findX(F.ids[F.i]);
 /* الصنف التالي الذي ما زال غير مكلّف */
 function step(d){let i=F.i;const free=new Set(H.state().free.map(x=>x.id));for(let n=0;n<F.ids.length;n++){i=(i+d+F.ids.length)%F.ids.length;if(free.has(F.ids[i])&&!(F.gone||{})[F.ids[i]]){F.i=i;return open()}}close();toast('✅ خلصت كل الأصناف')}
-function close(){F=null;closeModal();render()}
-function draft(){const d=drafts(),x=F.ids[F.i];if(F.p.lines.length||F.touched)d[x]=F.p;else delete d[x];LS(DR,d)}
+function close(){if(F&&E===F.p)draft();F=null;E=null;closeModal();render()}
+const on=()=>!!F&&!!E&&E===F.p;
+function draft(){if(!on())return;const d=drafts(),x=F.ids[F.i];if(JSON.stringify(E)!==F.init)d[x]=E;else if(!F.had)delete d[x];LS(DR,d)}
+let dt=0;['input','change','click'].forEach(k=>document.addEventListener(k,e=>{if(on()&&e.target.closest&&e.target.closest('#modal')){clearTimeout(dt);dt=setTimeout(draft,250)}}));
+window.fastOpts=()=>F&&cur()?[{v:'+',l:'+ مجموعة جديدة: '+grpName(cur())}]:[];
+/* شاشة المنتج العادية نفسها، معبّأة من القوائم، وفوقها الدور والإدخال السريع */
 function open(){
-  const x=cur();if(!x)return close();const d=drafts()[x.id];F.p=d||fresh(x);F.touched=!!d;F.p.lines=(F.p.lines||[]).map(normLine);if(F.p.groupId!=='+'&&!pgOf(F.p.groupId))F.p.groupId=grpFor(x);sugs=[];
-  const left=F.ids.filter(i=>!(F.gone||{})[i]).length;
-  openModal(`<div class="mhead"><h3>تكليف سريع <small style="color:var(--mut);font-weight:500">باقي ${left}${F.done?` · أنجزت ${F.done}`:''}</small></h3><button class="btn sm" onclick="fastClose()">✕ إغلاق</button></div>
-  <div class="fhd"><div class="fnm"><input id="fs_n" aria-label="اسم المنتج" value="${esc(F.p.name)}" oninput="fastSet('name',this.value)"><small>${esc(H.where(x))}${x.code&&!H.isM(x)?` · <span dir="ltr">${esc(x.code)}</span>`:''}${x.desc?' · '+esc(x.desc):''}</small></div>
-  <button class="btn sm" onclick="fastStep(-1)">السابق</button><button class="btn sm" onclick="fastSkip()">تخطَّ</button></div>
-  ${H.isM(x)?'<div class="hint"><span>هذا الصنف سعره بالمتر: احسب المواد لعرض <b>100 سم</b> فقط.</span></div>':''}
-  ${F.p.dupCode?'<div class="hint"><span>الباركود مستخدم لمنتج آخر بالتكاليف، فلن يُنسخ لهذا المنتج.</span></div>':''}
-  <div class="ped"><div>
-    <div class="lbox"><div id="fs_sim"></div>
-    <div class="fadd"><input id="fs_m" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="المادة" placeholder="ساتان 2.2*2.4" oninput="fastType()" onkeydown="fastKey(event,1)"><input id="fs_q" class="expr" autocomplete="off" autocorrect="off" enterkeyhint="done" aria-label="الكمية" placeholder="الكمية" onkeydown="fastKey(event,2)"><button class="btn pri" onclick="fastAdd()" aria-label="إضافة المادة">+</button></div>
-    <div id="fs_s"></div><div id="fs_c"></div><div id="fs_l"></div></div>
-  </div><div>
-    <div class="grid2"><label>${'السعر'}<input id="fs_p" class="num" inputmode="decimal" autocomplete="off" value="${esc(F.p.consumer)}" oninput="fastSet('consumer',this.value)"></label>
-    <label>أجور التصنيع %<input class="num" inputmode="decimal" autocomplete="off" value="${esc(F.p.labor)}" oninput="fastSet('labor',this.value)"></label>
-    <label>أجور النقل<input class="num" inputmode="decimal" autocomplete="off" value="${esc(F.p.transport)}" oninput="fastSet('transport',this.value)"></label>
-    <label>الخصم<select onchange="fastSet('discId',this.value)">${S.discs.map(d=>`<option value="${esc(d.id)}" ${d.id===F.p.discId?'selected':''}>${esc(d.name)} ${num(d.pct)}%</option>`).join('')}</select></label></div>
-    <label>مجموعة التكاليف<select onchange="fastSet('groupId',this.value,1)">${byName(D.prodGroups).map(g=>`<option value="${esc(g.id)}" ${g.id===F.p.groupId?'selected':''}>${esc(g.name)}</option>`).join('')}<option value="+" ${F.p.groupId==='+'?'selected':''}>+ مجموعة جديدة: ${esc(grpName(x))}</option></select></label>
-    <div class="sum" id="fs_t"></div>
-    <div class="mact"><button class="btn pri" style="flex:1;min-height:52px;font-size:17px" data-save onclick="fastSave()">حفظ والتالي</button></div>
-    ${F.last?`<p class="note">آخر صنف: ${esc(F.last.name)} — <a href="#" onclick="event.preventDefault();fastEdit()">تعديله</a></p>`:''}
-  </div></div>`,true);
-  drawSim();drawChips();drawL();setTimeout(()=>$('#fs_m')?.focus({preventScroll:true}),60);
+  const x=cur();if(!x)return close();const d=drafts()[x.id],p=d||fresh(x);F.had=!!d;if(p.groupId!=='+'&&!pgOf(p.groupId))p.groupId=grpFor(x);sugs=[];F.pick=null;F.q='';
+  if(!D.prodGroups.length)Store.save('prodGroups',{name:grpName(x),minProfit:0});
+  F.p=p;window.fastE=p;editProd(null);window.fastE=null;if(E!==p)return;F.init=JSON.stringify(E);
+  const left=F.ids.filter(i=>!(F.gone||{})[i]).length,m=$('#modal'),ins=(el,pos,h)=>el.insertAdjacentHTML(pos,h);
+  m.querySelector('.mhead h3').innerHTML=`تكليف سريع <small style="color:var(--mut);font-weight:500">باقي ${left}${F.done?` · أنجزت ${F.done}`:''}</small>`;
+  ins(m.querySelector('.mhead'),'afterend',`<div class="fhd"><div class="fnm"><b>${esc(H.lname(x))}</b><small>${esc(H.where(x))}${x.desc?' · '+esc(x.desc):''}</small></div><button class="btn sm" onclick="fastStep(-1)">السابق</button><button class="btn sm" onclick="fastSkip()">تخطَّ</button></div>
+  ${H.isM(x)?'<div class="hint"><span>هذا الصنف سعره بالمتر: احسب المواد لعرض <b>100 سم</b> فقط.</span></div>':''}${codeBad(x)&&!E.code?'<div class="hint"><span>باركود هذا الصنف مستخدم لمنتج آخر بالتكاليف، فتُرك الكود فارغاً.</span></div>':''}`);
+  ins(m.querySelector('#lines').parentNode.querySelector('.lhead'),'beforebegin',`<div id="fs_sim"></div><div class="fadd"><input id="fs_m" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="المادة" placeholder="ساتان 2.2*2.4" oninput="fastType()" onkeydown="fastKey(event,1)"><input id="fs_q" class="expr" autocomplete="off" autocorrect="off" aria-label="الكمية" placeholder="الكمية" onkeydown="fastKey(event,2)"><button class="btn pri" onclick="fastAdd()" aria-label="إضافة المادة">+</button></div><div id="fs_s"></div><div id="fs_c"></div>`);
+  const b=m.querySelector('[data-save]');b.setAttribute('onclick','fastSave()');b.firstChild.textContent='حفظ والتالي';b.style.minHeight='52px';
+  if(F.last)ins(b.parentNode,'afterend',`<p class="note" style="margin-top:12px">آخر صنف: ${esc(F.last.name)} — <a href="#" onclick="event.preventDefault();fastEdit()">تعديله</a></p>`);
+  drawSim();drawChips();setTimeout(()=>{if(on())$('#fs_m')?.focus({preventScroll:true})},90);
 }
+const _dl=drawLines;drawLines=function(){_dl.apply(this,arguments);if(on())drawSim()};
+const _cp=closeProd;closeProd=function(){return on()?close():_cp.apply(this,arguments)};
+const _pf=window.plForm;window.plForm=function(e){return F&&e===F.p?`<div style="margin-top:10px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#f5f8ff"><b>📋 قوائم الأسعار</b><br><small style="color:var(--mut)">بعد الحفظ يرتبط لحاله بصنف «${esc(H.lname(cur()))}».</small></div>`:_pf.apply(this,arguments)};
 window.fastClose=()=>close();
-window.fastStep=d=>step(d);
-window.fastSkip=()=>{const id=F.ids[F.i],s=skip();s[id]=1;LS(SK,s);(F.gone||={})[id]=1;step(1)};
-window.fastSet=(k,v,re)=>{F.p[k]=v;F.touched=true;if(k==='groupId'){const m=LS(GM)||{};if(v!=='+'){m[secKey(cur())]=v;LS(GM,m)}}draft();if(re){drawChips();drawSim()}sum()};
-window.fastEdit=()=>{const id=F.last.id;F=null;closeModal();editProd(id)};
+window.fastStep=d=>{draft();step(d)};
+window.fastSkip=()=>{draft();const id=F.ids[F.i],s=skip();s[id]=1;LS(SK,s);(F.gone||={})[id]=1;step(1)};
+window.fastEdit=()=>{const id=F.last.id;draft();F=null;E=null;closeModal();editProd(id)};
 
 /* ---------- ابدأ من صنف مثله ---------- */
 function drawSim(){
@@ -3222,7 +3225,7 @@ function drawSim(){
   const txt=x.name+' '+(x.size||''),lp=F.lastP,l=D.products.filter(p=>(p.lines||[]).length&&!(lp&&p.id===lp.id)).map(p=>[H.near(txt,H.pText(p))+(p.groupId===F.p.groupId?.15:0),p]).filter(y=>y[0]>.2).sort((a,b)=>b[0]-a[0]).slice(0,4);
   el.innerHTML=`<div class="fsim"><b>ابدأ من صنف مثله</b>${lp?`<button class="chip-t on" onclick="fastLike('${esc(lp.id)}')">آخر صنف: ${esc(lp.name)}</button>`:''}${l.map(([,p])=>`<button class="chip-t" onclick="fastLike('${esc(p.id)}')">${esc(p.name)} <small>${p.lines.length} مواد</small></button>`).join('')}${combo('fs_src',{opts:D.products.filter(p=>(p.lines||[]).length).map(p=>({v:p.id,l:p.name,g:pgOf(p.groupId)?.name||''})),val:'',ph:'أو ابحث عن صنف…',onPick:v=>fastLike(v)})}</div>`;
 }
-window.fastLike=id=>{const p=D.products.find(y=>y.id===id)||(F.lastP&&F.lastP.id===id?F.lastP:null);if(!p)return;F.p.lines=clean(p.lines||[]).map(normLine);F.p.labor=p.labor??'';F.p.transport=p.transport??'';if(S.discs.some(d=>d.id===p.discId))F.p.discId=p.discId;draft();const at=F.p;open();F.p=at;toast('أُخذت مواد «'+p.name+'» — غيّر المختلف فقط')};
+window.fastLike=id=>{const p=D.products.find(y=>y.id===id)||(F.lastP&&F.lastP.id===id?F.lastP:null);if(!p)return;F.p.lines=clean(p.lines||[]).map(normLine);F.p.labor=p.labor??'';F.p.transport=p.transport??'';if(S.discs.some(d=>d.id===p.discId))F.p.discId=p.discId;const q=F.p.sq=F.p.sq||{},pq=p.sq||{};for(const k in pq)if(k!=='name'&&String(pq[k]??'').trim()&&(!String(q[k]??'').trim()||['wp','pp','ep','group','sub','subAr'].includes(k)))q[k]=pq[k];F.p.toQuote=!!p.toQuote;F.had=true;draft();open();toast('أُخذت مواد «'+p.name+'» — غيّر المختلف فقط')};
 
 /* ---------- إدخال المادة بسطر واحد ---------- */
 let useMemo=null;
@@ -3243,12 +3246,12 @@ window.fastType=()=>{const t=$('#fs_m').value;F.pick=null;sugI=0;if(!t.trim()){s
 function drawS(){const el=$('#fs_s');if(!el)return;const t=$('#fs_m').value.trim();if(!t||F.pick){el.innerHTML='';return}
   el.innerHTML=sugs.map((m,i)=>`<button class="fsg ${i===sugI?'on':''}" onmousedown="event.preventDefault()" onclick="fastPick(${i})"><b>${esc(m.name)}</b><small>${esc((D.matGroups.find(g=>g.id===m.groupId)||{}).name||'')} · ${fmt(matPrice(m.id))}${m.unit?' / '+esc(m.unit):''}</small>${F.q?`<em dir="ltr">${esc(F.q)}</em>`:''}</button>`).join('')+`<button class="fsg man" onmousedown="event.preventDefault()" onclick="fastMan()">+ بند يدوي «${esc(F.nm||t)}» <small>بسعر تكتبه</small></button>`}
 const put=(m,qx)=>{F.p.lines.push({kind:'mat',g:m.groupId,mat:m.id,qtyExpr:qx||'1'});done()};
-function done(){F.pick=null;F.q='';$('#fs_m').value='';$('#fs_q').value='';sugs=[];draft();drawS();drawSim();drawL();$('#fs_m').focus({preventScroll:true})}
+function done(){F.pick=null;F.q='';$('#fs_m').value='';$('#fs_q').value='';sugs=[];drawS();drawLines();draft();$('#fs_m').focus({preventScroll:true})}
 const okQ=v=>{const r=evalExpr(v);if(!isFinite(r)||!String(v).trim()){toast('صحّح الكمية');return false}return true};
 window.fastPick=i=>{const m=sugs[i];if(!m)return;if(F.q){if(!okQ(F.q)){choose(m,F.q);return}return put(m,F.q)}choose(m,'')};
 function choose(m,qx){F.pick=m;$('#fs_m').value=m.name;$('#fs_q').value=qx;drawS();$('#fs_q').focus({preventScroll:true})}
 window.fastChip=id=>{const m=getMat(id);if(m)choose(m,'')};
-window.fastMan=()=>{F.p.lines.push({kind:'manual',name:F.nm||$('#fs_m').value.trim(),price:'',qtyExpr:F.q||'1'});done();const l=document.querySelectorAll('#fs_l .fpr');l[l.length-1]?.focus()};
+window.fastMan=()=>{F.p.lines.push({kind:'manual',name:F.nm||$('#fs_m').value.trim(),price:'',qtyExpr:F.q||'1'});done();$('#lines .line:last-child .m input')?.focus()};
 window.fastAdd=()=>{const v=enDigits($('#fs_q').value.trim());if(!F.pick){if(!$('#fs_m').value.trim())return $('#fs_m').focus();if(sugs.length){if(v)F.q=v;return fastPick(sugI)}return toast('المادة غير موجودة. اختر «بند يدوي» أو صحّح الاسم')}
   if(!v)return $('#fs_q').focus();if(okQ(v))put(F.pick,v)};
 window.fastKey=(e,n)=>{
@@ -3258,32 +3261,25 @@ window.fastKey=(e,n)=>{
   fastAdd()};
 function drawChips(){const el=$('#fs_c');if(!el)return;const u=uses(),b=u.by[F.p.groupId]||{},l=Object.keys({...u.all}).filter(getMat).sort((x,y)=>(b[y]||0)*100+u.all[y]-(b[x]||0)*100-u.all[x]).slice(0,12);
   el.innerHTML=l.length?`<div class="fch">${l.map(id=>`<button class="chip-t" onclick="fastChip('${esc(id)}')">${esc(getMat(id).name)}</button>`).join('')}</div>`:''}
-function drawL(){const el=$('#fs_l');if(!el)return;
-  el.innerHTML=F.p.lines.length?F.p.lines.map((l,i)=>`<div class="fl"><div class="g">${l.kind==='manual'?`<input aria-label="اسم البند" value="${esc(l.name)}" placeholder="اسم البند" oninput="fastL(${i},'name',this.value)">`:`<b>${esc(getMat(l.mat)?.name||'مادة محذوفة')}</b>`}</div>${l.kind==='manual'?`<input class="num fpr" inputmode="decimal" aria-label="السعر" placeholder="السعر" value="${esc(l.price)}" oninput="fastL(${i},'price',this.value)">`:''}<input class="expr" aria-label="الكمية" autocomplete="off" value="${esc(l.qtyExpr)}" oninput="fastL(${i},'qtyExpr',this.value)"><span class="v" id="fsv${i}"></span><button class="ico" aria-label="حذف" onclick="fastDel(${i})">✕</button></div>`).join(''):'<div class="empty" style="padding:14px">اكتب أول مادة فوق</div>';sum()}
-window.fastL=(i,k,v)=>{F.p.lines[i][k]=v;draft();sum()};
-window.fastDel=i=>{F.p.lines.splice(i,1);draft();drawL();drawSim()};
-function sum(){
-  if(!$('#fs_t'))return;F.p.lines.forEach((l,i)=>{const v=lineVal(l),e=$('#fsv'+i);if(e){e.textContent=v.bad?'خطأ':fmt(v.total);e.classList.toggle('badc',v.bad)}});
-  const c=calc(F.p),g=pgOf(F.p.groupId),st=status(F.p,c);
-  $('#fs_t').innerHTML=`<div class="r"><span>التكلفة</span><b>${fmt(c.cost)}</b></div><div class="r"><span>بعد الخصم</span><b>${fmt(c.whole)}</b></div><div class="r"><span>الربح</span><b>${st==='np'?'—':`${fmt(c.profit)} (${fmtP(c.pct)})`}</b></div>${st==='low'&&c.cost>0?`<div class="r"><span>⚠️ أقل من الحد (${num(g&&g.minProfit)}%)</span></div>`:''}`;
-}
 window.fastSave=()=>{
-  const x=cur(),p=F.p;if(!x)return;
+  const x=cur(),p=E;if(!x||!on())return;
   if($('#fs_m').value.trim())return toast('أضف المادة المكتوبة أولاً، أو امسحها');
-  p.lines=p.lines.filter(l=>l.kind==='manual'?(String(l.name).trim()||num(l.price)):l.mat);
+  cleanProd();
   if(!p.lines.length)return toast('أضف مادة واحدة على الأقل');
   if(p.lines.some(l=>lineVal(l).bad))return toast('صحّح الكمية الخاطئة');
   if(p.lines.some(l=>l.kind==='manual'&&!num(l.price)))return toast('اكتب سعر البند اليدوي');
   p.name=p.name.trim();if(!p.name)return toast('اكتب اسم المنتج');if(nameTaken(D.products,p.name))return toast('يوجد منتج بنفس الاسم');
-  if(p.code&&codeTaken(D.products,p.code)){p.code=''}
-  if(p.groupId==='+'){const n=grpName(x),e=D.prodGroups.find(g=>!(g.cl&&g.cl.id)&&same(g.name,n)),o=e||Store.save('prodGroups',{name:n,minProfit:0});p.groupId=o.id;const m=LS(GM)||{};m[secKey(x)]=o.id;LS(GM,m)}
-  const o=clean(p);delete o.dupCode;const s=Store.save('products',o);
+  if(codeTaken(D.products,p.code))return toast('هذا الكود مستخدم لمنتج آخر');if(p.toQuote&&(!p.code||num(p.consumer)<=0)&&!confirm('الإرسال لبرنامج العروض يحتاج كوداً وسعراً. حفظ الصنف بدون إرسال الآن؟'))return;
+  if(p.groupId==='+'){const n=grpName(x),e=D.prodGroups.find(g=>!(g.cl&&g.cl.id)&&same(g.name,n)),o=e||Store.save('prodGroups',{name:n,minProfit:0});p.groupId=o.id;const m=LS(GM)||{};m[secKey(x)]=o.id;LS(GM,m)}else{const m=LS(GM)||{};m[secKey(x)]=p.groupId;LS(GM,m)}
+  const o=clean(p);const s=Store.save('products',o);
   /* الربط بالقوائم فوراً، ويعمل بدون إنترنت */
   const w=Math.round(num(p.consumer)*100)/100,ch=w>0&&w!==x.price;
   H.writeItems([[x.id,ch?H.take(x,w,s):{cid:s.id,cc:s.code||'',hp:null,nl:null}]],ch?[[x,x.price,w]]:[]).catch(err);
   const d=drafts();delete d[x.id];LS(DR,d);const k=skip();if(k[x.id]){delete k[x.id];LS(SK,k)}
-  (F.gone||={})[x.id]=1;F.done++;F.last={id:s.id,name:s.name};F.lastP=s;setTimeout(()=>{if(F&&F.p&&document.activeElement?.dataset?.cb!=='fs_src'){useMemo=null;drawSim();drawChips()}},500);useMemo=null;toast('✓ '+s.name);step(1)};
-const css=document.createElement('style');css.textContent=`.fnm input,.fadd input,.fl input,.fsim .cbi{border:1px solid var(--bd);border-radius:11px;padding:9px 11px;background:#fff;color:var(--txt);box-sizing:border-box}.fnm input:focus,.fadd input:focus,.fl input:focus,.fsim .cbi:focus{outline:2px solid var(--pri2);outline-offset:-1px}.fsim .cbi{width:100%}.fhd{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap}.fnm{flex:1 1 240px;min-width:0}.fnm input{width:100%;font-weight:800;font-size:18px}.fnm small{color:var(--mut)}.fadd{display:grid;grid-template-columns:minmax(0,1fr) 120px 52px;gap:8px}.fadd input{min-height:50px;width:100%;margin:0}.fadd .expr,.fl .expr{direction:ltr;text-align:center}.fadd .btn{font-size:22px;padding:0}.fsg{display:flex;gap:10px;align-items:center;width:100%;text-align:start;min-height:46px;padding:6px 12px;margin-top:4px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:inherit;cursor:pointer}.fsg.on{border-color:var(--pri);background:#eef4ff}.fsg small{color:var(--mut)}.fsg em{margin-inline-start:auto;font-style:normal;font-weight:800}.fsg.man{border-style:dashed}.fch{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.fsim{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.fsim b{flex:1 0 100%}.fsim .cb{flex:1 1 180px}.fl{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd)}.fl .g{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.fl input{width:100px;margin:0}.fl .g input{width:100%}.fl .v{width:74px;text-align:end;font-variant-numeric:tabular-nums;font-weight:700}@media(max-width:600px){.fadd{grid-template-columns:minmax(0,1fr) 84px 46px}.fl input{width:76px}.fl .v{width:62px}}`;document.head.append(css);
+  (F.gone||={})[x.id]=1;F.done++;F.last={id:s.id,name:s.name};F.lastP=s;useMemo=null;toast('✓ '+s.name);E=null;
+  /* ننتظر ظهور المنتج ومجموعته بالذاكرة ليأخذ الصنف التالي نفس المجموعة والخصومات */
+  const mo=$('#modal');mo.inert=true;const go=n=>{if((pgOf(s.groupId)&&D.products.some(y=>y.id===s.id))||n>25){mo.inert=false;if(F){useMemo=null;step(1)}}else setTimeout(go,40,n+1)};go(0)};
+const css=document.createElement('style');css.textContent=`.fadd input,.fsim .cbi{border:1px solid var(--bd);border-radius:11px;padding:9px 11px;background:#fff;color:var(--txt);box-sizing:border-box}.fadd input:focus,.fsim .cbi:focus{outline:2px solid var(--pri2);outline-offset:-1px}.fsim .cbi{width:100%}@media(min-width:861px) and (max-width:1399px){.ped .line.ln{grid-template-columns:26px 1fr 1.4fr 40px;grid-template-areas:"h g m d" "h q t t" "h n n n"}.ped .lhead.ln{display:none}}.fhd{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap}.fnm{flex:1 1 240px;min-width:0}.fnm b{display:block;font-size:17px}.fnm small{color:var(--mut)}.fadd{display:grid;grid-template-columns:minmax(0,1fr) 120px 52px;gap:8px}.fadd input{min-height:50px;width:100%;margin:0}.fadd .expr,.fl .expr{direction:ltr;text-align:center}.fadd .btn{font-size:22px;padding:0}.fsg{display:flex;gap:10px;align-items:center;width:100%;text-align:start;min-height:46px;padding:6px 12px;margin-top:4px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:inherit;cursor:pointer}.fsg.on{border-color:var(--pri);background:#eef4ff}.fsg small{color:var(--mut)}.fsg em{margin-inline-start:auto;font-style:normal;font-weight:800}.fsg.man{border-style:dashed}.fch{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.fsim{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.fsim b{flex:1 0 100%}.fsim .cb{flex:1 1 180px}.fl{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd)}.fl .g{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.fl input{width:100px;margin:0}.fl .g input{width:100%}.fl .v{width:74px;text-align:end;font-variant-numeric:tabular-nums;font-weight:700}@media(max-width:600px){.fadd{grid-template-columns:minmax(0,1fr) 84px 46px}.fl input{width:76px}.fl .v{width:62px}}`;document.head.append(css);
 if(view==='fast')render();
 })();
 </script>

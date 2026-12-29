@@ -3006,7 +3006,7 @@ V.pl=()=>{
   const s=state(),nItems=LI().length;if(!tab)tab=s.diff.length?'diff':'nw';
   const body=tab==='diff'?vDiff(s):tab==='free'?vFree(s):tab==='recent'?vRecent(s):tab==='gone'?vGone(s):tab==='staff'?vStaff():vNew(s);
   return top(`<button class="btn acc" onclick="plOpen()">فتح القوائم</button>`)+
-  (!nItems&&fresh.products?`<div class="card" style="margin-bottom:14px"><b>القوائم فاضية</b><p>لنقل قوائمك القديمة: افتح برنامج القوائم القديم ← الشركة ← نسخة احتياطية ← تنزيل نسخة. ثم هنا اضغط «فتح القوائم» ← الشركة ← نسخة احتياطية ← استرجاع نسخة.</p></div>`:'')+
+  (!nItems&&fresh.products?`<div class="card" style="margin-bottom:14px"><b>القوائم فاضية</b><p>لنقل قوائمك القديمة: افتح برنامج القوائم القديم ← الشركة ← نسخة احتياطية ← تنزيل نسخة. ثم من هذا البرنامج: الإعدادات ← النسخ الاحتياطي ← إرجاع من نسخة احتياطية.</p></div>`:'')+
   `<div class="card"><p class="note" style="margin:0 0 10px">مربوط: <b>${s.linked}</b> صنف من أصل ${nItems} بالقوائم.</p>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${T('diff','فرق بالسعر',s.diff.length)}${T('nw','مش موجودة بالقوائم',s.nw.length)}${T('free','بالقوائم ومش مربوطة',s.free.length)}${T('recent','آخر الأسعار',s.recent.length)}${s.gone.length?T('gone','انحذفت من التكاليف',s.gone.length):''}${T('staff','الموظفين',staff.length)}</div>${body}</div>`;
 };
@@ -3336,17 +3336,18 @@ restoreBackup=async function(inp){
   const f=inp.files[0];inp.value='';if(!f)return;let held=false;
   try{
     let b;try{b=JSON.parse(await f.text())}catch(_){throw new Error('الملف تالف أو ليس نسخة احتياطية')}
-    if(b&&!b.app&&b.co&&b.products)throw new Error('هذه نسخة قوائم الأسعار وحدها.\nاسترجعها من: برنامج القوائم ← الشركة ← نسخة احتياطية.');
+    const only=!!(b&&!b.app&&b.co&&b.products&&b.clients);if(only){b.log=b.log||{};b={app:'almaamoun-costs',lists:b,data:{},only:1}}
     if(!b||b.app!=='almaamoun-costs'||!b.data)throw new Error('هذا الملف ليس نسخة احتياطية من البرنامج');
     const L=b.lists&&LC.every(c=>b.lists[c]&&typeof b.lists[c]==='object')?b.lists:null;
     if(b.lists&&!L)throw new Error('جزء القوائم ناقص في هذا الملف، ولم يتغيّر شيء');
     if(L&&!own())throw new Error('النسخة فيها قوائم الأسعار، وهي غير جاهزة على هذا الحساب.\nافتح «مزامنة قوائم الأسعار» أولاً ثم أعد المحاولة.');
     if(L&&!navigator.onLine)throw new Error('استرجاع النسخة يحتاج إنترنت.\nلم يتغيّر شيء.');
-    const lines=COLS.map(c=>`• ${(b.data[c]||[]).length} ${COL_AR[c]}`).join('\n')+(L?`\n• ${nItems(L)} صنف و${nCl(L)} عميل بقوائم الأسعار`:'\n\nهذه النسخة للتكاليف فقط. قوائم الأسعار لن تتغيّر.');
-    if(!confirm(`نسخة احتياطية بتاريخ ${new Date(b.created).toLocaleString('en-GB')}\n${lines}\n\n⚠️ سيتم حذف البيانات الحالية واستبدالها بهذه النسخة. متابعة؟`))return;
+    const lines=only?`• ${nItems(L)} صنف و${nCl(L)} عميل بقوائم الأسعار\n\nهذه النسخة للقوائم فقط. التكاليف لن تتغيّر.`:COLS.map(c=>`• ${(b.data[c]||[]).length} ${COL_AR[c]}`).join('\n')+(L?`\n• ${nItems(L)} صنف و${nCl(L)} عميل بقوائم الأسعار`:'\n\nهذه النسخة للتكاليف فقط. قوائم الأسعار لن تتغيّر.');
+    if(!confirm(`نسخة احتياطية${b.created?' بتاريخ '+new Date(b.created).toLocaleString('en-GB'):''}\n${lines}\n\n⚠️ سيتم حذف البيانات الحالية واستبدالها بهذه النسخة. متابعة؟`))return;
     if(!confirm('تأكيد أخير: استرجاع النسخة الاحتياطية الآن؟'))return;
     toast('جارِ الاسترجاع… لا تُغلق البرنامج');
     if(L){__pl.hold(true);held=true;await writeLists(L)}
+    if(only)return toast('رجعت القوائم بنجاح');
     const data={};COLS.forEach(c=>data[c]=Array.isArray(b.data[c])?b.data[c]:[]);
     await replaceAll(data,b.settings||{});
     if(b.images){['logo','icon'].forEach(k=>saveImg(k,b.images[k]||null))}
